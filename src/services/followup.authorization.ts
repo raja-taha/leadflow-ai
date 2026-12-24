@@ -25,9 +25,9 @@ export function assertCanDeleteFollowup(role: OrganizationRole): void {
 }
 
 export function assertCanReopenFollowup(status: string): void {
-  if (status !== "completed" && status !== "cancelled") {
+  if (status !== "completed" && status !== "cancelled" && status !== "paused") {
     throw new AppError(
-      "Only completed or cancelled tasks can be reopened.",
+      "Only completed, cancelled, or paused tasks can be reopened.",
       "FOLLOWUP_REOPEN_INVALID",
       409,
     );

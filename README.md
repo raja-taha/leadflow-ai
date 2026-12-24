@@ -37,6 +37,8 @@ Set the following values in `.env.local`:
 | `GOOGLE_REDIRECT_URI`                  | For Gmail  | Exact callback URL, e.g. `http://localhost:3000/api/gmail/callback` |
 | `GMAIL_TOKEN_ENCRYPTION_KEY`           | For Gmail  | 32-byte server-only key used to encrypt Gmail tokens                |
 | `GMAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS`  | Rotation   | Optional previous encryption key during documented rotation         |
+| `GMAIL_SYNC_CRON_SECRET`               | For sync   | Optional secret for `POST /api/internal/gmail/sync`                 |
+| `GMAIL_SYNC_BATCH_LIMIT`               | No         | Max Gmail messages processed per sync; defaults to 25               |
 
 The Supabase URL and publishable key are safe for browser use. Never use a
 Supabase secret/service-role key, database password, or OpenAI key in
@@ -44,7 +46,7 @@ Supabase secret/service-role key, database password, or OpenAI key in
 Lead reads and writes still use the signed-in user session. The service-role
 key is used only after the server has verified organization membership, and
 only to complete or fail a qualification attempt, persist encrypted Gmail
-tokens, or record a send attempt.
+tokens, record a send attempt, or synchronize inbound Gmail messages.
 
 Generate `GMAIL_TOKEN_ENCRYPTION_KEY` with:
 
@@ -219,8 +221,8 @@ an explicit confirmation dialog. Draft generation, approval, follow-up
 scheduling, and page loads never send email. The recipient is taken from the
 lead record, not from the browser.
 
-OAuth uses `openid`, `email`, and `https://www.googleapis.com/auth/gmail.send`
-only. Access and refresh tokens are encrypted with AES-256-GCM using
+OAuth uses `openid`, `email`, `https://www.googleapis.com/auth/gmail.send`,
+and `https://www.googleapis.com/auth/gmail.readonly`. Access and refresh tokens are encrypted with AES-256-GCM using
 `GMAIL_TOKEN_ENCRYPTION_KEY` and are never returned to the browser. Token
 columns are not granted to authenticated database clients.
 
@@ -242,10 +244,41 @@ Google Cloud setup:
    URI. `GOOGLE_REDIRECT_URI` must match that value exactly.
 6. If the consent screen is in Testing, add each Google account that will
    connect Gmail as a test user.
-7. Production use of Gmail scopes may require Google OAuth verification.
+7. Add `https://www.googleapis.com/auth/gmail.readonly` to the OAuth consent
+   screen together with the existing send scope.
+8. Production use of Gmail scopes may require Google OAuth verification.
+9. Existing connected accounts must reauthorize before inbound sync can read
+   the mailbox. The current connection remains until that reauthorization
+   succeeds.
 
 This repository has not sent a live Gmail message. Unit tests mock Gmail API
 responses.
+
+### Inbound Gmail sync and reply detection
+
+Apply `supabase/migrations/20261224220000_gmail_inbound_sync.sql` after the
+Gmail integration migration. It adds inbound email storage, a per-connection
+history cursor, granted-scope tracking, lead reply timestamps, and paused
+follow-up tasks. Existing Gmail connections are preserved. Connections created
+before this milestone must be reauthorized before inbox sync can run.
+
+Synchronization uses Gmail History API cursors. The first successful sync
+stores the current `historyId` and does not download the mailbox. Later syncs
+read `users.history.list` from that cursor. An expired cursor (`404`) triggers
+a bounded inbox listing, not a full-mailbox download.
+
+Manual sync is available in Settings and on lead pages. Scheduled sync can use
+`POST /api/internal/gmail/sync` with
+`Authorization: Bearer $GMAIL_SYNC_CRON_SECRET` (or `FOLLOWUP_CRON_SECRET` if
+the dedicated secret is unset). Do not enable an external cron job until you
+approve that deployment.
+
+Matching uses thread ID, then In-Reply-To/References, then a unique lead email
+only when additional reply evidence exists. Ambiguous messages stay unmatched.
+Confirmed replies pause pending follow-ups and create in-app notifications.
+No reply is sent automatically.
+
+This repository has not performed live Gmail synchronization.
 
 ### Lead module manual test
 

@@ -33,6 +33,12 @@ const gmailEncryptionEnvSchema = z.object({
   GMAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS: z.string().min(32).optional(),
 });
 
+const gmailSyncEnvSchema = z.object({
+  GMAIL_SYNC_CRON_SECRET: z.string().min(16).optional(),
+  FOLLOWUP_CRON_SECRET: z.string().min(16).optional(),
+  GMAIL_SYNC_BATCH_LIMIT: z.coerce.number().int().min(1).max(100).default(25),
+});
+
 const serverEnvSchema = supabaseEnvSchema.extend(aiEnvSchema.shape).extend({
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
 });
@@ -153,6 +159,22 @@ export function getGmailTokenEncryptionKeys(): GmailEncryptionEnv {
 
 export function isGmailConfigured(): boolean {
   return gmailOAuthEnvSchema.safeParse(process.env).success;
+}
+
+export function getGmailSyncEnv(): { cronSecret: string; batchLimit: number } {
+  const result = gmailSyncEnvSchema.safeParse(process.env);
+  const cronSecret = result.success
+    ? (result.data.GMAIL_SYNC_CRON_SECRET ?? result.data.FOLLOWUP_CRON_SECRET)
+    : undefined;
+  if (!cronSecret) {
+    throw new Error(
+      "Invalid Gmail sync environment variables: GMAIL_SYNC_CRON_SECRET",
+    );
+  }
+  return {
+    cronSecret,
+    batchLimit: result.success ? result.data.GMAIL_SYNC_BATCH_LIMIT : 25,
+  };
 }
 
 export function getFollowupCronEnv(): FollowupCronEnv {

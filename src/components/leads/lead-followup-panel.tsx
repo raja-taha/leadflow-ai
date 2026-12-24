@@ -66,6 +66,7 @@ export function LeadFollowupPanel({
   upcoming,
   overdue,
   completed,
+  paused,
   recommendation,
   members,
   timeZone,
@@ -77,6 +78,7 @@ export function LeadFollowupPanel({
   upcoming: FollowupTaskListItem[];
   overdue: FollowupTaskListItem[];
   completed: FollowupTaskListItem[];
+  paused: FollowupTaskListItem[];
   recommendation: FollowupRecommendation | null;
   members: FollowupMemberOption[];
   timeZone: string;
@@ -135,6 +137,15 @@ export function LeadFollowupPanel({
           tasks={completed}
           timeZone={timeZone}
           title="Completed history"
+        />
+      </div>
+      <div className="mt-6">
+        <TaskList
+          canDelete={canDelete}
+          emptyText="No paused follow-ups."
+          tasks={paused}
+          timeZone={timeZone}
+          title="Paused after a lead reply"
         />
       </div>
 

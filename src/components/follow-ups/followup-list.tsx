@@ -35,6 +35,7 @@ export function FollowupList({ overview }: { overview: FollowupOverview }) {
     ["overdue", "Overdue", overview.counts.overdue],
     ["completed", "Completed", overview.counts.completed],
     ["cancelled", "Cancelled", overview.counts.cancelled],
+    ["paused", "Paused", overview.counts.paused],
   ] as const;
 
   return (

@@ -21,7 +21,9 @@ vi.mock("@/lib/security/organization-context", () => ({
 import { AppError } from "@/lib/errors";
 import { encryptGmailToken } from "@/lib/crypto/gmail-token-encryption";
 import {
+  buildGmailAuthorizationUrl,
   getAuthorizedMemberGmailTokens,
+  gmailApiGet,
   refreshGmailAccessToken,
   sendGmailRawMessage,
 } from "./gmail.service";
@@ -51,6 +53,55 @@ describe("gmail service", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("requests send and readonly scopes without broader Gmail access", () => {
+    const url = new URL(
+      buildGmailAuthorizationUrl({
+        state: "state",
+        codeChallenge: "challenge",
+      }),
+    );
+    const scopes = url.searchParams.get("scope") ?? "";
+    expect(scopes).toContain("https://www.googleapis.com/auth/gmail.send");
+    expect(scopes).toContain("https://www.googleapis.com/auth/gmail.readonly");
+    expect(scopes).not.toContain("https://mail.google.com/");
+    expect(url.searchParams.get("include_granted_scopes")).toBe("true");
+  });
+
+  it("retries transient Gmail API failures and stops on authorization errors", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 429,
+        json: async () => ({}),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ historyId: "42" }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(gmailApiGet("access", "/profile")).resolves.toEqual({
+      ok: true,
+      data: { historyId: "42" },
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue({
+      ok: false,
+      status: 401,
+      json: async () => ({}),
+    });
+    await expect(gmailApiGet("access", "/profile")).resolves.toMatchObject({
+      ok: false,
+      status: 401,
+      retryable: false,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("treats a revoked refresh token as a reconnect requirement", async () => {
@@ -111,7 +162,11 @@ describe("gmail service", () => {
 
     await expect(
       sendGmailRawMessage({ accessToken: "access", raw: "raw" }),
-    ).resolves.toEqual({ outcome: "sent", messageId: "gmail-message-1" });
+    ).resolves.toEqual({
+      outcome: "sent",
+      messageId: "gmail-message-1",
+      threadId: null,
+    });
   });
 
   it("treats a network failure as an unknown send", async () => {

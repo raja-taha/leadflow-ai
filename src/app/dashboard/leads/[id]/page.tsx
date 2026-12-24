@@ -12,7 +12,16 @@ import { EmailActivitySection } from "@/components/leads/email-activity-section"
 import { LeadFollowupPanel } from "@/components/leads/lead-followup-panel";
 import { getCurrentMemberGmailConnection } from "@/services/gmail.service";
 import { listLeadEmailSendAttempts } from "@/services/email-sending.service";
-import type { EmailSendAttempt, GmailConnectionSummary } from "@/types/gmail";
+import {
+  listLeadInboundEmails,
+  listUnmatchedInboundEmails,
+} from "@/services/inbound-email.service";
+import { InboundEmailSection } from "@/components/leads/inbound-email-section";
+import type {
+  EmailSendAttempt,
+  GmailConnectionSummary,
+  InboundEmail,
+} from "@/types/gmail";
 import { getLeadFollowups } from "@/services/followup.service";
 import {
   getLatestLeadRecommendation,
@@ -100,6 +109,11 @@ export default async function LeadDetailPage({
     connected: false,
     emailAddress: null,
     status: "unavailable",
+    grantedScopes: [],
+    needsReauthorization: false,
+    lastSyncAt: null,
+    lastSyncError: null,
+    syncStatus: null,
   };
   let sendAttempts: EmailSendAttempt[] | null = null;
   try {
@@ -112,6 +126,21 @@ export default async function LeadDetailPage({
       notFound();
     }
     sendAttempts = null;
+  }
+
+  let inboundEmails: InboundEmail[] | null = null;
+  let unmatchedEmails: InboundEmail[] | null = null;
+  try {
+    [inboundEmails, unmatchedEmails] = await Promise.all([
+      listLeadInboundEmails(id),
+      listUnmatchedInboundEmails(),
+    ]);
+  } catch (error) {
+    if (error instanceof AppError && error.code === "LEAD_NOT_FOUND") {
+      notFound();
+    }
+    inboundEmails = null;
+    unmatchedEmails = null;
   }
 
   return (
@@ -212,10 +241,20 @@ export default async function LeadDetailPage({
         />
       )}
       <EmailActivitySection attempts={sendAttempts} />
+      <InboundEmailSection
+        hasReplied={Boolean(lead.has_replied)}
+        inboundEmails={inboundEmails}
+        lastInboundAt={lead.last_inbound_at ?? null}
+        leadEmail={lead.email}
+        leadId={lead.id}
+        sendAttempts={sendAttempts ?? []}
+        unmatchedEmails={unmatchedEmails}
+      />
       {followups ? (
         <LeadFollowupPanel
           canDelete={role !== "member"}
           completed={followups.completed}
+          paused={followups.paused}
           leadId={lead.id}
           members={followups.members}
           overdue={followups.overdue}

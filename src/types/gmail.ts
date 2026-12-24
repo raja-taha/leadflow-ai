@@ -12,7 +12,15 @@ export type GmailConnectionSummary = {
   connected: boolean;
   emailAddress: string | null;
   status: GmailConnectionPublic["status"] | "unconfigured" | "unavailable";
+  grantedScopes: string[];
+  needsReauthorization: boolean;
+  lastSyncAt: string | null;
+  lastSyncError: string | null;
+  syncStatus: string | null;
 };
+
+export type InboundEmail =
+  Database["public"]["Tables"]["inbound_emails"]["Row"];
 
 export type EmailSendActionState = {
   error?: string;

@@ -2,7 +2,7 @@ export type OrganizationRole = "owner" | "admin" | "member";
 export type LeadStatus =
   "new" | "contacted" | "qualified" | "converted" | "lost";
 export type LeadTemperature = "hot" | "warm" | "cold";
-export type FollowupStatus = "pending" | "completed" | "cancelled";
+export type FollowupStatus = "pending" | "completed" | "cancelled" | "paused";
 export type FollowupPriority = "low" | "medium" | "high";
 export type FollowupSource = "manual" | "ai_recommendation";
 export type FollowupRecommendationStatus =
@@ -18,7 +18,10 @@ export type NotificationKind =
   | "followup_due_today"
   | "followup_overdue"
   | "followup_assigned"
-  | "followup_completed";
+  | "followup_completed"
+  | "lead_replied";
+export type InboundEmailStatus =
+  "pending" | "matched" | "unmatched" | "ignored" | "skipped";
 export type EmailDraftStatus = "draft" | "approved" | "rejected" | "sent";
 export type EmailDraftTone =
   "professional" | "friendly" | "conversational" | "persuasive" | "formal";
@@ -159,6 +162,8 @@ export type Database = {
           status: LeadStatus;
           temperature: LeadTemperature;
           assigned_to: string | null;
+          last_inbound_at: string | null;
+          has_replied: boolean;
           created_at: string;
           updated_at: string;
         },
@@ -174,6 +179,8 @@ export type Database = {
           status?: LeadStatus;
           temperature?: LeadTemperature;
           assigned_to?: string | null;
+          last_inbound_at?: string | null;
+          has_replied?: boolean;
           created_at?: string;
           updated_at?: string;
         },
@@ -189,6 +196,8 @@ export type Database = {
           status?: LeadStatus;
           temperature?: LeadTemperature;
           assigned_to?: string | null;
+          last_inbound_at?: string | null;
+          has_replied?: boolean;
           created_at?: string;
           updated_at?: string;
         }
@@ -206,6 +215,8 @@ export type Database = {
           priority: FollowupPriority;
           source: FollowupSource;
           recommendation_id: string | null;
+          paused_at: string | null;
+          pause_reason: string | null;
           created_at: string;
           updated_at: string;
         },
@@ -221,6 +232,8 @@ export type Database = {
           priority?: FollowupPriority;
           source?: FollowupSource;
           recommendation_id?: string | null;
+          paused_at?: string | null;
+          pause_reason?: string | null;
           created_at?: string;
           updated_at?: string;
         },
@@ -236,6 +249,8 @@ export type Database = {
           priority?: FollowupPriority;
           source?: FollowupSource;
           recommendation_id?: string | null;
+          paused_at?: string | null;
+          pause_reason?: string | null;
           created_at?: string;
           updated_at?: string;
         }
@@ -512,6 +527,12 @@ export type Database = {
           encrypted_refresh_token: string | null;
           token_expires_at: string | null;
           status: GmailConnectionStatus;
+          granted_scopes: string[];
+          history_id: string | null;
+          last_sync_at: string | null;
+          last_sync_error: string | null;
+          sync_status: string;
+          sync_locked_at: string | null;
           created_at: string;
           updated_at: string;
         },
@@ -527,6 +548,12 @@ export type Database = {
           encrypted_refresh_token?: string | null;
           token_expires_at?: string | null;
           status?: GmailConnectionStatus;
+          granted_scopes?: string[];
+          history_id?: string | null;
+          last_sync_at?: string | null;
+          last_sync_error?: string | null;
+          sync_status?: string;
+          sync_locked_at?: string | null;
           created_at?: string;
           updated_at?: string;
         },
@@ -542,6 +569,12 @@ export type Database = {
           encrypted_refresh_token?: string | null;
           token_expires_at?: string | null;
           status?: GmailConnectionStatus;
+          granted_scopes?: string[];
+          history_id?: string | null;
+          last_sync_at?: string | null;
+          last_sync_error?: string | null;
+          sync_status?: string;
+          sync_locked_at?: string | null;
           created_at?: string;
           updated_at?: string;
         }
@@ -559,6 +592,8 @@ export type Database = {
           subject: string;
           status: EmailSendStatus;
           provider_message_id: string | null;
+          gmail_thread_id: string | null;
+          rfc_message_id: string | null;
           error_code: string | null;
           error_message: string | null;
           created_at: string;
@@ -576,6 +611,8 @@ export type Database = {
           subject: string;
           status?: EmailSendStatus;
           provider_message_id?: string | null;
+          gmail_thread_id?: string | null;
+          rfc_message_id?: string | null;
           error_code?: string | null;
           error_message?: string | null;
           created_at?: string;
@@ -593,10 +630,74 @@ export type Database = {
           subject?: string;
           status?: EmailSendStatus;
           provider_message_id?: string | null;
+          gmail_thread_id?: string | null;
+          rfc_message_id?: string | null;
           error_code?: string | null;
           error_message?: string | null;
           created_at?: string;
           updated_at?: string;
+        }
+      >;
+      inbound_emails: Table<
+        {
+          id: string;
+          organization_id: string;
+          gmail_connection_id: string;
+          gmail_message_id: string;
+          gmail_thread_id: string | null;
+          sender_email: string;
+          recipient_email: string | null;
+          subject: string;
+          message_timestamp: string;
+          body_text: string;
+          in_reply_to: string | null;
+          reference_ids: string | null;
+          rfc_message_id: string | null;
+          lead_id: string | null;
+          associated_send_attempt_id: string | null;
+          match_method: string | null;
+          processing_status: InboundEmailStatus;
+          created_at: string;
+        },
+        {
+          id?: string;
+          organization_id: string;
+          gmail_connection_id: string;
+          gmail_message_id: string;
+          gmail_thread_id?: string | null;
+          sender_email: string;
+          recipient_email?: string | null;
+          subject?: string;
+          message_timestamp: string;
+          body_text?: string;
+          in_reply_to?: string | null;
+          reference_ids?: string | null;
+          rfc_message_id?: string | null;
+          lead_id?: string | null;
+          associated_send_attempt_id?: string | null;
+          match_method?: string | null;
+          processing_status?: InboundEmailStatus;
+          created_at?: string;
+        },
+        {
+          id?: string;
+          organization_id?: string;
+          gmail_connection_id?: string;
+          gmail_message_id?: string;
+          gmail_thread_id?: string | null;
+          sender_email?: string;
+          recipient_email?: string | null;
+          subject?: string;
+          message_timestamp?: string;
+          body_text?: string;
+          in_reply_to?: string | null;
+          reference_ids?: string | null;
+          rfc_message_id?: string | null;
+          lead_id?: string | null;
+          associated_send_attempt_id?: string | null;
+          match_method?: string | null;
+          processing_status?: InboundEmailStatus;
+          created_at?: string;
         }
       >;
     };
@@ -688,6 +789,7 @@ export type Database = {
       gmail_connection_scope: GmailConnectionScope;
       gmail_connection_status: GmailConnectionStatus;
       email_send_status: EmailSendStatus;
+      inbound_email_status: InboundEmailStatus;
     };
     CompositeTypes: Record<string, never>;
   };

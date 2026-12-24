@@ -30,6 +30,7 @@ export type FollowupOverview = {
     overdue: number;
     completed: number;
     cancelled: number;
+    paused: number;
   };
   totalCount: number;
   page: number;

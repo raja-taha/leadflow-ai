@@ -19,6 +19,7 @@ vi.mock("@/lib/security/organization-context", () => ({
   getOrganizationContext: mocks.getOrganizationContext,
 }));
 vi.mock("@/services/gmail.service", () => ({
+  fetchGmailRfcMessageId: vi.fn().mockResolvedValue("<rfc@example.test>"),
   getAuthorizedMemberGmailTokens: mocks.getAuthorizedMemberGmailTokens,
   sendGmailRawMessage: mocks.sendGmailRawMessage,
 }));

@@ -42,7 +42,9 @@ export function FollowupStatusForm({
           </button>
         </>
       )}
-      {(task.status === "completed" || task.status === "cancelled") && (
+      {(task.status === "completed" ||
+        task.status === "cancelled" ||
+        task.status === "paused") && (
         <button
           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-60"
           disabled={isPending}

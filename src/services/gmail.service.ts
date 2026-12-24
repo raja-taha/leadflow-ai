@@ -9,6 +9,7 @@ import {
 } from "@/lib/crypto/gmail-token-encryption";
 import { getGmailOAuthEnv, isGmailConfigured } from "@/lib/env";
 import { assertAllowedGmailRedirectUri } from "@/lib/gmail/oauth-state";
+import { GMAIL_OAUTH_SCOPES, parseGrantedScopes } from "@/lib/gmail/scopes";
 import { getOrganizationContext } from "@/lib/security/organization-context";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
@@ -23,22 +24,21 @@ const GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke";
 const GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo";
 const GMAIL_SEND_URL =
   "https://gmail.googleapis.com/gmail/v1/users/me/messages/send";
-export const GMAIL_OAUTH_SCOPES = [
-  "openid",
-  "email",
-  "https://www.googleapis.com/auth/gmail.send",
-] as const;
+const GMAIL_API_BASE = "https://gmail.googleapis.com/gmail/v1/users/me";
+export { GMAIL_OAUTH_SCOPES };
 const TOKEN_REFRESH_SKEW_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 15_000;
+const MAX_TRANSIENT_RETRIES = 3;
 
 const PUBLIC_CONNECTION_COLUMNS =
-  "id, organization_id, user_id, scope, provider, email_address, provider_account_id, token_expires_at, status, created_at, updated_at";
+  "id, organization_id, user_id, scope, provider, email_address, provider_account_id, token_expires_at, status, granted_scopes, history_id, last_sync_at, last_sync_error, sync_status, sync_locked_at, created_at, updated_at";
 
 type TokenResponse = {
   access_token?: string;
   refresh_token?: string;
   expires_in?: number;
   token_type?: string;
+  scope?: string;
   error?: string;
 };
 
@@ -49,9 +49,18 @@ type GoogleIdentity = {
 };
 
 export type GmailSendResult =
-  | { outcome: "sent"; messageId: string }
+  | { outcome: "sent"; messageId: string; threadId: string | null }
   | { outcome: "failed"; errorCode: string; errorMessage: string }
   | { outcome: "unknown"; errorCode: string; errorMessage: string };
+
+export type GmailApiResult<T> =
+  | { ok: true; data: T }
+  | {
+      ok: false;
+      status: number;
+      retryable: boolean;
+      errorCode: string;
+    };
 
 function serviceClient() {
   try {
@@ -76,6 +85,78 @@ async function googleFetch(url: string, init: RequestInit): Promise<Response> {
   }
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+export async function gmailApiGet<T>(
+  accessToken: string,
+  path: string,
+): Promise<GmailApiResult<T>> {
+  let lastStatus = 0;
+  for (let attempt = 1; attempt <= MAX_TRANSIENT_RETRIES; attempt += 1) {
+    let response: Response;
+    try {
+      response = await googleFetch(`${GMAIL_API_BASE}${path}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+    } catch {
+      lastStatus = 0;
+      if (attempt < MAX_TRANSIENT_RETRIES) {
+        await sleep(250 * attempt);
+        continue;
+      }
+      return {
+        ok: false,
+        status: 0,
+        retryable: true,
+        errorCode: "GMAIL_API_NETWORK",
+      };
+    }
+
+    lastStatus = response.status;
+    if (response.ok) {
+      return { ok: true, data: (await parseJson(response)) as T };
+    }
+    if (response.status === 401 || response.status === 403) {
+      return {
+        ok: false,
+        status: response.status,
+        retryable: false,
+        errorCode: "GMAIL_PERMISSION_DENIED",
+      };
+    }
+    if (response.status === 404) {
+      return {
+        ok: false,
+        status: 404,
+        retryable: false,
+        errorCode: "GMAIL_NOT_FOUND",
+      };
+    }
+    const retryable = response.status === 429 || response.status >= 500;
+    if (retryable && attempt < MAX_TRANSIENT_RETRIES) {
+      await sleep(250 * attempt);
+      continue;
+    }
+    return {
+      ok: false,
+      status: response.status,
+      retryable,
+      errorCode: retryable ? "GMAIL_API_TRANSIENT" : "GMAIL_API_REJECTED",
+    };
+  }
+
+  return {
+    ok: false,
+    status: lastStatus,
+    retryable: true,
+    errorCode: "GMAIL_API_TRANSIENT",
+  };
+}
+
 export function buildGmailAuthorizationUrl(input: {
   state: string;
   codeChallenge: string;
@@ -90,7 +171,7 @@ export function buildGmailAuthorizationUrl(input: {
   url.searchParams.set("scope", GMAIL_OAUTH_SCOPES.join(" "));
   url.searchParams.set("access_type", "offline");
   url.searchParams.set("prompt", "consent");
-  url.searchParams.set("include_granted_scopes", "false");
+  url.searchParams.set("include_granted_scopes", "true");
   url.searchParams.set("state", input.state);
   url.searchParams.set("code_challenge", input.codeChallenge);
   url.searchParams.set("code_challenge_method", "S256");
@@ -115,6 +196,7 @@ export async function exchangeGmailAuthorizationCode(input: {
   accessToken: string;
   refreshToken: string | null;
   expiresAt: string;
+  grantedScopes: string[];
 }> {
   const env = getGmailOAuthEnv();
   const redirectUri = assertAllowedGmailRedirectUri(env.GOOGLE_REDIRECT_URI);
@@ -151,12 +233,15 @@ export async function exchangeGmailAuthorizationCode(input: {
     );
   }
 
+  const grantedScopes = parseGrantedScopes(payload.scope);
   return {
     accessToken: payload.access_token,
     refreshToken: payload.refresh_token ?? null,
     expiresAt: new Date(
       Date.now() + Math.max(payload.expires_in ?? 3600, 60) * 1000,
     ).toISOString(),
+    grantedScopes:
+      grantedScopes.length > 0 ? grantedScopes : [...GMAIL_OAUTH_SCOPES],
   };
 }
 
@@ -271,6 +356,8 @@ export async function sendGmailRawMessage(input: {
   const payload = await parseJson(response);
   if (response.ok) {
     const messageId = typeof payload.id === "string" ? payload.id : "";
+    const threadId =
+      typeof payload.threadId === "string" ? payload.threadId : null;
     if (!messageId) {
       return {
         outcome: "unknown",
@@ -279,7 +366,7 @@ export async function sendGmailRawMessage(input: {
           "Gmail accepted the request without a message ID. Confirm delivery before sending again.",
       };
     }
-    return { outcome: "sent", messageId };
+    return { outcome: "sent", messageId, threadId };
   }
 
   if (response.status === 401 || response.status === 403) {
@@ -329,6 +416,11 @@ export async function getCurrentMemberGmailConnection(): Promise<GmailConnection
       connected: false,
       emailAddress: null,
       status: "unconfigured",
+      grantedScopes: [],
+      needsReauthorization: false,
+      lastSyncAt: null,
+      lastSyncError: null,
+      syncStatus: null,
     };
   }
 
@@ -352,14 +444,27 @@ export async function getCurrentMemberGmailConnection(): Promise<GmailConnection
       connected: false,
       emailAddress: null,
       status: "unavailable",
+      grantedScopes: [],
+      needsReauthorization: false,
+      lastSyncAt: null,
+      lastSyncError: null,
+      syncStatus: null,
     };
   }
 
   const connection = data as GmailConnectionPublic | null;
+  const grantedScopes = connection?.granted_scopes ?? [];
   return {
     connected: connection?.status === "connected",
     emailAddress: connection?.email_address ?? null,
     status: connection?.status ?? "disconnected",
+    grantedScopes,
+    needsReauthorization:
+      connection?.status === "connected" &&
+      !grantedScopes.includes("https://www.googleapis.com/auth/gmail.readonly"),
+    lastSyncAt: connection?.last_sync_at ?? null,
+    lastSyncError: connection?.last_sync_error ?? null,
+    syncStatus: connection?.sync_status ?? null,
   };
 }
 
@@ -371,6 +476,7 @@ export async function persistGmailConnection(input: {
   accessToken: string;
   refreshToken: string;
   expiresAt: string;
+  grantedScopes?: string[];
 }): Promise<void> {
   const supabase = serviceClient();
   const values = {
@@ -380,6 +486,7 @@ export async function persistGmailConnection(input: {
     encrypted_refresh_token: encryptGmailToken(input.refreshToken),
     token_expires_at: input.expiresAt,
     status: "connected" as const,
+    granted_scopes: input.grantedScopes ?? [],
   };
 
   const { data: existing, error: lookupError } = await supabase
@@ -643,5 +750,94 @@ export async function completeGmailOAuthConnection(input: {
     accessToken: tokens.accessToken,
     refreshToken,
     expiresAt: tokens.expiresAt,
+    grantedScopes: tokens.grantedScopes,
   });
+}
+
+export async function fetchGmailRfcMessageId(input: {
+  accessToken: string;
+  messageId: string;
+}): Promise<string | null> {
+  const result = await gmailApiGet<{
+    payload?: { headers?: Array<{ name?: string; value?: string }> };
+  }>(
+    input.accessToken,
+    `/messages/${encodeURIComponent(input.messageId)}?format=metadata&metadataHeaders=Message-ID&metadataHeaders=Message-Id`,
+  );
+  if (!result.ok) {
+    return null;
+  }
+  const headers = result.data.payload?.headers ?? [];
+  const match = headers.find((header) =>
+    ["message-id", "message-id".toLowerCase()].includes(
+      header.name?.toLowerCase() ?? "",
+    ),
+  );
+  return match?.value?.trim() || null;
+}
+
+export async function getServiceGmailAccessToken(connection: {
+  id: string;
+  organization_id: string;
+  user_id: string | null;
+  encrypted_access_token: string | null;
+  encrypted_refresh_token: string | null;
+  token_expires_at: string | null;
+}): Promise<string> {
+  if (
+    !connection.encrypted_access_token ||
+    !connection.encrypted_refresh_token
+  ) {
+    throw new AppError(
+      "The Gmail connection could not be loaded.",
+      "GMAIL_CONNECTION_LOOKUP_FAILED",
+      500,
+    );
+  }
+
+  let accessToken = decryptGmailToken(connection.encrypted_access_token);
+  const refreshToken = decryptGmailToken(connection.encrypted_refresh_token);
+  const expiresAt = connection.token_expires_at
+    ? new Date(connection.token_expires_at).getTime()
+    : 0;
+  const supabase = serviceClient();
+
+  if (expiresAt - TOKEN_REFRESH_SKEW_MS <= Date.now()) {
+    try {
+      const refreshed = await refreshGmailAccessToken(refreshToken);
+      accessToken = refreshed.accessToken;
+      await supabase
+        .from("gmail_connections")
+        .update({
+          encrypted_access_token: encryptGmailToken(refreshed.accessToken),
+          encrypted_refresh_token: encryptGmailToken(
+            refreshed.refreshToken ?? refreshToken,
+          ),
+          token_expires_at: refreshed.expiresAt,
+          status: "connected",
+        })
+        .eq("id", connection.id)
+        .eq("organization_id", connection.organization_id);
+    } catch (refreshError) {
+      if (
+        refreshError instanceof AppError &&
+        refreshError.code === "GMAIL_PERMISSION_REVOKED"
+      ) {
+        await supabase
+          .from("gmail_connections")
+          .update({
+            status: "revoked",
+            encrypted_access_token: null,
+            encrypted_refresh_token: null,
+            last_sync_error: "Gmail access was revoked. Reconnect Gmail.",
+            sync_status: "error",
+          })
+          .eq("id", connection.id)
+          .eq("organization_id", connection.organization_id);
+      }
+      throw refreshError;
+    }
+  }
+
+  return accessToken;
 }

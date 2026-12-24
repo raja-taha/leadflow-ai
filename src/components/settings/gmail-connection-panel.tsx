@@ -1,7 +1,10 @@
 "use client";
 
 import { useActionState } from "react";
-import { disconnectGmailAction } from "@/app/dashboard/settings/gmail-actions";
+import {
+  disconnectGmailAction,
+  syncGmailSettingsAction,
+} from "@/app/dashboard/settings/gmail-actions";
 import type { GmailConnectionSummary } from "@/types/gmail";
 
 function statusLabel(status: GmailConnectionSummary["status"]): string {
@@ -34,6 +37,10 @@ export function GmailConnectionPanel({
     disconnectGmailAction,
     {},
   );
+  const [syncState, syncAction, syncPending] = useActionState(
+    syncGmailSettingsAction,
+    {},
+  );
 
   return (
     <div className="mt-4 space-y-4">
@@ -54,7 +61,45 @@ export function GmailConnectionPanel({
             {connection.emailAddress ?? "—"}
           </dd>
         </div>
+        <div>
+          <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+            Required permissions
+          </dt>
+          <dd className="mt-1 text-sm text-slate-900">
+            {connection.needsReauthorization
+              ? "Reconnect required for inbox sync"
+              : connection.connected
+                ? "Send and read access granted"
+                : "—"}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+            Last successful synchronization
+          </dt>
+          <dd className="mt-1 text-sm text-slate-900">
+            {connection.lastSyncAt
+              ? new Date(connection.lastSyncAt).toLocaleString()
+              : "—"}
+          </dd>
+        </div>
+        <div className="sm:col-span-2">
+          <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">
+            Last synchronization error
+          </dt>
+          <dd className="mt-1 text-sm text-slate-900">
+            {connection.lastSyncError ?? "—"}
+          </dd>
+        </div>
       </dl>
+      {connection.needsReauthorization && (
+        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950">
+          This Gmail connection can still send approved drafts, but inbound
+          synchronization needs the read permission. Reconnect Gmail to grant
+          it. The current connection stays in place until reauthorization
+          succeeds.
+        </p>
+      )}
 
       {notice && (
         <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
@@ -85,6 +130,26 @@ export function GmailConnectionPanel({
               Connect Gmail
             </a>
           )}
+        {connection.needsReauthorization && (
+          <a
+            className="rounded-lg bg-[#1f4f8a] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#173c6b]"
+            href="/api/gmail/connect"
+          >
+            Reauthorize Gmail
+          </a>
+        )}
+        {connection.status === "connected" &&
+          !connection.needsReauthorization && (
+            <form action={syncAction}>
+              <button
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 disabled:opacity-60"
+                disabled={syncPending}
+                type="submit"
+              >
+                {syncPending ? "Synchronizing..." : "Sync Gmail"}
+              </button>
+            </form>
+          )}
         {connection.status === "connected" && (
           <form action={formAction}>
             <button
@@ -105,6 +170,16 @@ export function GmailConnectionPanel({
       {state.success && (
         <p className="text-sm text-emerald-700" role="status">
           {state.success}
+        </p>
+      )}
+      {syncState.error && (
+        <p className="text-sm text-red-700" role="alert">
+          {syncState.error}
+        </p>
+      )}
+      {syncState.success && (
+        <p className="text-sm text-emerald-700" role="status">
+          {syncState.success}
         </p>
       )}
     </div>

@@ -94,6 +94,29 @@ values (
   'failed'
 );
 
+insert into public.inbound_emails (
+  id,
+  organization_id,
+  gmail_connection_id,
+  gmail_message_id,
+  sender_email,
+  subject,
+  message_timestamp,
+  body_text,
+  processing_status
+)
+values (
+  '99999999-9999-4999-8999-999999999999',
+  '<ORG_B_UUID>',
+  '77777777-7777-4777-8777-777777777777',
+  'gmail-msg-b',
+  'rls-b@example.test',
+  'RLS inbound B',
+  now(),
+  'Temporary inbound RLS content.',
+  'unmatched'
+);
+
 insert into public.organization_profiles (
   organization_id,
   business_name,
@@ -227,6 +250,7 @@ begin
     or (select count(*) from public.email_drafts where id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd') <> 0
     or (select count(*) from public.gmail_connections where id = '77777777-7777-4777-8777-777777777777') <> 0
     or (select count(*) from public.email_send_attempts where id = '88888888-8888-4888-8888-888888888888') <> 0
+    or (select count(*) from public.inbound_emails where id = '99999999-9999-4999-8999-999999999999') <> 0
     or (select count(*) from public.organization_profiles where organization_id = '<ORG_B_UUID>') <> 0
     or (select count(*) from public.lead_qualifications where id = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee') <> 1
     or (select count(*) from public.lead_qualifications where id = 'ffffffff-ffff-4fff-8fff-ffffffffffff') <> 0

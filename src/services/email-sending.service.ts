@@ -16,6 +16,7 @@ import { leadIdSchema } from "@/services/lead.validation";
 import { emailDraftIdSchema } from "@/services/email-draft.validation";
 import { assertCanManageEmailDrafts } from "@/services/email-draft.authorization";
 import {
+  fetchGmailRfcMessageId,
   getAuthorizedMemberGmailTokens,
   sendGmailRawMessage,
 } from "@/services/gmail.service";
@@ -365,6 +366,19 @@ export async function sendApprovedEmailDraft(input: {
       409,
     );
   }
+
+  const rfcMessageId = await fetchGmailRfcMessageId({
+    accessToken: gmail.accessToken,
+    messageId: sendResult.messageId,
+  });
+  await writer
+    .from("email_send_attempts")
+    .update({
+      gmail_thread_id: sendResult.threadId,
+      rfc_message_id: rfcMessageId,
+    })
+    .eq("id", claimed.id)
+    .eq("organization_id", context.organizationId);
 
   const recorded = await loadLatestAttempt(
     userClient,

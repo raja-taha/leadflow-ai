@@ -283,6 +283,8 @@ export async function getFollowupOverview(
     taskQuery = taskQuery.eq("status", "completed");
   } else if (query.bucket === "cancelled") {
     taskQuery = taskQuery.eq("status", "cancelled");
+  } else if (query.bucket === "paused") {
+    taskQuery = taskQuery.eq("status", "paused");
   }
 
   const from = (query.page - 1) * PAGE_SIZE;
@@ -295,26 +297,30 @@ export async function getFollowupOverview(
     databaseError("Could not load follow-up tasks.", listResult.error);
   }
 
-  const [today, upcoming, overdue, completed, cancelled] = await Promise.all([
-    countTasks(supabase, context.organizationId, (builder) =>
-      builder
-        .eq("status", "pending")
-        .gte("due_at", startToday)
-        .lte("due_at", endToday),
-    ),
-    countTasks(supabase, context.organizationId, (builder) =>
-      builder.eq("status", "pending").gt("due_at", endToday),
-    ),
-    countTasks(supabase, context.organizationId, (builder) =>
-      builder.eq("status", "pending").lt("due_at", now.toISOString()),
-    ),
-    countTasks(supabase, context.organizationId, (builder) =>
-      builder.eq("status", "completed"),
-    ),
-    countTasks(supabase, context.organizationId, (builder) =>
-      builder.eq("status", "cancelled"),
-    ),
-  ]);
+  const [today, upcoming, overdue, completed, cancelled, paused] =
+    await Promise.all([
+      countTasks(supabase, context.organizationId, (builder) =>
+        builder
+          .eq("status", "pending")
+          .gte("due_at", startToday)
+          .lte("due_at", endToday),
+      ),
+      countTasks(supabase, context.organizationId, (builder) =>
+        builder.eq("status", "pending").gt("due_at", endToday),
+      ),
+      countTasks(supabase, context.organizationId, (builder) =>
+        builder.eq("status", "pending").lt("due_at", now.toISOString()),
+      ),
+      countTasks(supabase, context.organizationId, (builder) =>
+        builder.eq("status", "completed"),
+      ),
+      countTasks(supabase, context.organizationId, (builder) =>
+        builder.eq("status", "cancelled"),
+      ),
+      countTasks(supabase, context.organizationId, (builder) =>
+        builder.eq("status", "paused"),
+      ),
+    ]);
 
   return {
     tasks: await decorateTasks(
@@ -324,7 +330,7 @@ export async function getFollowupOverview(
       members,
     ),
     members,
-    counts: { today, upcoming, overdue, completed, cancelled },
+    counts: { today, upcoming, overdue, completed, cancelled, paused },
     totalCount: listResult.count ?? 0,
     page: query.page,
     pageSize: PAGE_SIZE,
@@ -337,6 +343,7 @@ export async function getLeadFollowups(inputLeadId: string): Promise<{
   upcoming: FollowupTaskListItem[];
   overdue: FollowupTaskListItem[];
   completed: FollowupTaskListItem[];
+  paused: FollowupTaskListItem[];
   members: FollowupMemberOption[];
   timeZone: string;
 }> {
@@ -378,6 +385,7 @@ export async function getLeadFollowups(inputLeadId: string): Promise<{
     ),
     overdue: items.filter((task) => task.overdue),
     completed: items.filter((task) => task.status === "completed"),
+    paused: items.filter((task) => task.status === "paused"),
     members,
     timeZone,
   };
@@ -595,7 +603,11 @@ async function setTaskStatus(
 
   const { data, error } = await supabase
     .from("followup_tasks")
-    .update({ status })
+    .update(
+      status === "pending"
+        ? { status, paused_at: null, pause_reason: null }
+        : { status },
+    )
     .eq("organization_id", context.organizationId)
     .eq("id", id)
     .select("*")

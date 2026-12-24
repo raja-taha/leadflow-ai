@@ -7,6 +7,9 @@ import { getOrganizationTimeZone } from "@/services/followup.service";
 import { GmailConnectionPanel } from "@/components/settings/gmail-connection-panel";
 import { getCurrentMemberGmailConnection } from "@/services/gmail.service";
 import type { GmailConnectionSummary } from "@/types/gmail";
+import { listUnmatchedInboundEmails } from "@/services/inbound-email.service";
+import { previewBody } from "@/lib/gmail/message-parse";
+import type { InboundEmail } from "@/types/gmail";
 
 const gmailNotices: Record<string, string> = {
   connected: "Gmail connected.",
@@ -40,6 +43,11 @@ export default async function SettingsPage({
     connected: false,
     emailAddress: null,
     status: "unavailable",
+    grantedScopes: [],
+    needsReauthorization: false,
+    lastSyncAt: null,
+    lastSyncError: null,
+    syncStatus: null,
   };
   try {
     gmailConnection = await getCurrentMemberGmailConnection();
@@ -48,7 +56,18 @@ export default async function SettingsPage({
       connected: false,
       emailAddress: null,
       status: "unavailable",
+      grantedScopes: [],
+      needsReauthorization: false,
+      lastSyncAt: null,
+      lastSyncError: null,
+      syncStatus: null,
     };
+  }
+  let unmatched: InboundEmail[] = [];
+  try {
+    unmatched = await listUnmatchedInboundEmails();
+  } catch {
+    unmatched = [];
   }
   const gmailNotice = params.gmail
     ? (gmailNotices[params.gmail] ?? null)
@@ -84,13 +103,44 @@ export default async function SettingsPage({
       <section className="mt-6 rounded-2xl border border-[#e4e9ef] bg-white p-5 shadow-[0_10px_30px_rgba(16,32,51,0.04)] sm:p-7">
         <h2 className="text-lg font-semibold text-slate-950">Gmail</h2>
         <p className="mt-2 text-sm leading-6 text-slate-600">
-          Connect your own Gmail account to send approved drafts. LeadFlow AI
-          never sends email automatically.
+          Connect your own Gmail account to send approved drafts and synchronize
+          inbound replies. LeadFlow AI never sends email automatically.
         </p>
         <GmailConnectionPanel
           connection={gmailConnection}
           notice={gmailNotice}
         />
+      </section>
+      <section className="mt-6 rounded-2xl border border-[#e4e9ef] bg-white p-5 shadow-[0_10px_30px_rgba(16,32,51,0.04)] sm:p-7">
+        <h2 className="text-lg font-semibold text-slate-950">
+          Unmatched inbound email
+        </h2>
+        <p className="mt-2 text-sm leading-6 text-slate-600">
+          Messages that could not be matched automatically stay here for review.
+          LeadFlow AI never sends a reply from this list.
+        </p>
+        {unmatched.length === 0 ? (
+          <p className="mt-4 text-sm text-slate-600">
+            No unmatched inbound messages.
+          </p>
+        ) : (
+          <ul className="mt-4 divide-y divide-slate-100">
+            {unmatched.map((email) => (
+              <li className="py-3" key={email.id}>
+                <p className="text-sm font-medium text-slate-900">
+                  {email.subject || "(No subject)"}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">
+                  From {email.sender_email} ·{" "}
+                  {new Date(email.message_timestamp).toLocaleString()}
+                </p>
+                <p className="mt-2 text-sm text-slate-700">
+                  {previewBody(email.body_text) || "No plain-text preview."}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );

@@ -6,7 +6,12 @@ import {
   zonedLocalDateTimeToUtcIso,
 } from "@/lib/timezone";
 
-export const followupStatuses = ["pending", "completed", "cancelled"] as const;
+export const followupStatuses = [
+  "pending",
+  "completed",
+  "cancelled",
+  "paused",
+] as const;
 export const followupPriorities = ["low", "medium", "high"] as const;
 export const followupBuckets = [
   "all",
@@ -15,6 +20,7 @@ export const followupBuckets = [
   "overdue",
   "completed",
   "cancelled",
+  "paused",
 ] as const;
 
 const optionalText = (maxLength: number) =>
