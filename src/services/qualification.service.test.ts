@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   createSupabaseServerClient: vi.fn(),
+  createSupabaseServiceClient: vi.fn(),
   getAIProvider: vi.fn(),
   getOrganizationContext: vi.fn(),
 }));
@@ -10,6 +11,9 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/ai", () => ({ getAIProvider: mocks.getAIProvider }));
 vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServerClient: mocks.createSupabaseServerClient,
+}));
+vi.mock("@/lib/supabase/service", () => ({
+  createSupabaseServiceClient: mocks.createSupabaseServiceClient,
 }));
 vi.mock("@/lib/security/organization-context", () => ({
   getOrganizationContext: mocks.getOrganizationContext,
@@ -199,7 +203,9 @@ describe("qualification service", () => {
       role: "member",
     });
     mocks.getAIProvider.mockReturnValue(provider);
-    mocks.createSupabaseServerClient.mockResolvedValue(createSupabaseMock());
+    const supabase = createSupabaseMock();
+    mocks.createSupabaseServerClient.mockResolvedValue(supabase);
+    mocks.createSupabaseServiceClient.mockReturnValue(supabase);
   });
 
   it("persists validated output, maps its temperature to the lead, and tracks tokens", async () => {

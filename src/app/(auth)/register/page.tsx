@@ -20,7 +20,7 @@ export default function RegisterPage() {
       />
       <p className="text-sm text-slate-600">
         Already have an account?{" "}
-        <Link className="font-medium text-indigo-700" href="/login">
+        <Link className="font-medium text-[#1f4f8a]" href="/login">
           Sign in
         </Link>
       </p>

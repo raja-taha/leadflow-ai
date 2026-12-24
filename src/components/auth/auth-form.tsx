@@ -25,7 +25,7 @@ export function AuthForm({
   const [state, formAction, pending] = useActionState(action, {});
 
   return (
-    <section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 shadow-sm">
+    <section className="w-full max-w-md rounded-2xl border border-[#e4e9ef] bg-white p-8 shadow-[0_18px_50px_rgba(16,32,51,0.06)]">
       <h1 className="text-2xl font-semibold tracking-tight text-slate-950">
         {title}
       </h1>
@@ -47,7 +47,7 @@ export function AuthForm({
           </p>
         )}
         <button
-          className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+          className="w-full rounded-lg bg-[#1f4f8a] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#173c6b] disabled:cursor-not-allowed disabled:opacity-60"
           disabled={pending}
           type="submit"
         >
@@ -76,7 +76,7 @@ export function AuthField({
       {label}
       <input
         autoComplete={autoComplete}
-        className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2.5 text-slate-950 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+        className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-950 outline-none focus:border-[#1f4f8a] focus:ring-2 focus:ring-[#d7e4f4]"
         id={id}
         name={id}
         required={required}

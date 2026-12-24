@@ -9,7 +9,7 @@ export default async function NewLeadPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <Link
-        className="text-sm font-medium text-indigo-700 hover:text-indigo-900"
+        className="text-sm font-medium text-[#1f4f8a] hover:text-[#173c6b]"
         href="/dashboard/leads"
       >
         Back to leads

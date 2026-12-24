@@ -14,7 +14,7 @@ export default function LeadsError({
   }, [error]);
 
   return (
-    <section className="mx-auto max-w-3xl rounded-xl border border-red-200 bg-white p-6">
+    <section className="mx-auto max-w-3xl rounded-2xl border border-red-200 bg-white p-6">
       <h1 className="text-lg font-semibold text-slate-900">
         Leads could not be loaded
       </h1>
@@ -22,7 +22,7 @@ export default function LeadsError({
         Please try again. Your organization&apos;s data has not been changed.
       </p>
       <button
-        className="mt-4 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white"
+        className="mt-4 rounded-lg bg-[#1f4f8a] px-4 py-2 text-sm font-semibold text-white"
         onClick={reset}
         type="button"
       >

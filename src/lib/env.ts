@@ -12,11 +12,18 @@ const aiEnvSchema = z.object({
   OPENAI_MODEL: z.string().min(1).default("gpt-4.1-mini"),
 });
 
-const serverEnvSchema = supabaseEnvSchema.extend(aiEnvSchema.shape);
+const supabaseServiceEnvSchema = supabaseEnvSchema.extend({
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
+});
+
+const serverEnvSchema = supabaseEnvSchema.extend(aiEnvSchema.shape).extend({
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
+});
 
 export type AIEnv = z.infer<typeof aiEnvSchema>;
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 export type SupabaseEnv = z.infer<typeof supabaseEnvSchema>;
+export type SupabaseServiceEnv = z.infer<typeof supabaseServiceEnvSchema>;
 
 export function validateSupabaseEnv(
   input: Record<string, string | undefined>,
@@ -66,8 +73,29 @@ export function getAIEnv(): AIEnv {
   return result.data;
 }
 
+export function validateSupabaseServiceEnv(
+  input: Record<string, string | undefined>,
+): SupabaseServiceEnv {
+  const result = supabaseServiceEnvSchema.safeParse(input);
+
+  if (!result.success) {
+    const invalidNames = [
+      ...new Set(result.error.issues.map((issue) => issue.path.join("."))),
+    ];
+    throw new Error(
+      `Invalid Supabase service environment variables: ${invalidNames.join(", ")}`,
+    );
+  }
+
+  return result.data;
+}
+
 export function getSupabaseEnv(): SupabaseEnv {
   return validateSupabaseEnv(process.env);
+}
+
+export function getSupabaseServiceEnv(): SupabaseServiceEnv {
+  return validateSupabaseServiceEnv(process.env);
 }
 
 export function getServerEnv(): ServerEnv {

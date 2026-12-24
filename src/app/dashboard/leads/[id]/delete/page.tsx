@@ -26,7 +26,7 @@ export default async function DeleteLeadPage({
   }
 
   return (
-    <section className="mx-auto mt-8 max-w-xl rounded-xl border border-red-200 bg-white p-6 shadow-sm sm:p-8">
+    <section className="mx-auto mt-8 max-w-xl rounded-2xl border border-red-200 bg-white p-6 shadow-[0_10px_30px_rgba(16,32,51,0.04)] sm:p-8">
       <p className="text-sm font-semibold uppercase tracking-wide text-red-700">
         Delete confirmation
       </p>

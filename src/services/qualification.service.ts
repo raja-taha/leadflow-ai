@@ -10,6 +10,7 @@ import { AppError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { getOrganizationContext } from "@/lib/security/organization-context";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import type {
   AIUsageStatus,
   QualificationErrorCode,
@@ -101,11 +102,24 @@ async function findLatestQualification(
   return data;
 }
 
+function createQualificationWriteClient(): SupabaseClient<Database> {
+  try {
+    return createSupabaseServiceClient();
+  } catch {
+    logger.error("qualification.service_role_unavailable");
+    throw new AppError(
+      "Qualification writes are not configured.",
+      "QUALIFICATION_WRITE_UNAVAILABLE",
+      500,
+    );
+  }
+}
+
 async function setFailed(
-  supabase: SupabaseClient<Database>,
   qualificationId: string,
   errorCode: QualificationErrorCode,
 ): Promise<boolean> {
+  const supabase = createQualificationWriteClient();
   const { data, error } = await supabase.rpc("fail_lead_qualification", {
     p_qualification_id: qualificationId,
     p_error_code: errorCode,
@@ -282,7 +296,7 @@ export async function qualifyLead(
       return latest;
     }
 
-    await setFailed(supabase, latest.id, "interrupted");
+    await setFailed(latest.id, "interrupted");
     latest = await findLatestQualification(
       supabase,
       context.organizationId,
@@ -329,7 +343,7 @@ export async function qualifyLead(
     provider = getAIProvider();
   } catch {
     logger.error("qualification.provider_configuration_failed");
-    await setFailed(supabase, attempt.id, "provider_error");
+    await setFailed(attempt.id, "provider_error");
     const failedAttempt = await findLatestQualification(
       supabase,
       context.organizationId,
@@ -369,7 +383,7 @@ export async function qualifyLead(
       output_tokens: null,
       status: failure.usageStatus,
     });
-    await setFailed(supabase, attempt.id, failure.errorCode);
+    await setFailed(attempt.id, failure.errorCode);
     const failedAttempt = await findLatestQualification(
       supabase,
       context.organizationId,
@@ -402,7 +416,7 @@ export async function qualifyLead(
       output_tokens: completion.outputTokens,
       status: "invalid_output",
     });
-    await setFailed(supabase, attempt.id, "invalid_output");
+    await setFailed(attempt.id, "invalid_output");
     const failedAttempt = await findLatestQualification(
       supabase,
       context.organizationId,
@@ -418,7 +432,8 @@ export async function qualifyLead(
   }
 
   const qualification = parsedOutput.data;
-  const { data: saved, error: saveError } = await supabase.rpc(
+  const writeClient = createQualificationWriteClient();
+  const { data: saved, error: saveError } = await writeClient.rpc(
     "complete_lead_qualification",
     {
       p_qualification_id: attempt.id,
@@ -450,7 +465,7 @@ export async function qualifyLead(
 
   if (saveError) {
     logger.error("qualification.result_persist_failed");
-    await setFailed(supabase, attempt.id, "persistence_error");
+    await setFailed(attempt.id, "persistence_error");
     throw new AppError(
       "The qualification could not be saved. You can retry the analysis.",
       "QUALIFICATION_PERSIST_FAILED",

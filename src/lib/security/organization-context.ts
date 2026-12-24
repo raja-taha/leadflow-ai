@@ -5,6 +5,7 @@ import { AppError } from "@/lib/errors";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   AuthenticationRequiredError,
+  EmailVerificationRequiredError,
   OrganizationAccessDeniedError,
   resolveOrganizationMembership,
 } from "@/lib/security/organization-context-core";
@@ -12,6 +13,7 @@ import type { OrganizationContext } from "@/lib/security/organization-context-co
 
 export {
   AuthenticationRequiredError,
+  EmailVerificationRequiredError,
   OrganizationAccessDeniedError,
   OrganizationMembershipMissingError,
   resolveOrganizationMembership,
@@ -30,6 +32,10 @@ export async function getOrganizationContext(): Promise<OrganizationContext> {
 
   if (authError || !user) {
     throw new AuthenticationRequiredError();
+  }
+
+  if (!user.email_confirmed_at) {
+    throw new EmailVerificationRequiredError();
   }
 
   const { data: memberships, error: membershipsError } = await supabase

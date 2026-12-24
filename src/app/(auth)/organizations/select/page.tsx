@@ -14,6 +14,10 @@ export default async function SelectOrganizationPage() {
     redirect("/login");
   }
 
+  if (!user.email_confirmed_at) {
+    redirect("/verify-email");
+  }
+
   const { data: organizations, error } = await supabase
     .from("organizations")
     .select("id, name")
@@ -40,7 +44,7 @@ export default async function SelectOrganizationPage() {
       >
         Organization
         <select
-          className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2.5"
+          className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-[#1f4f8a] focus:ring-2 focus:ring-[#d7e4f4]"
           id="organizationId"
           name="organizationId"
           required

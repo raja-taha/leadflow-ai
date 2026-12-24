@@ -113,7 +113,9 @@ export async function requestPasswordResetAction(
     return { error: "Enter a valid email address." };
   }
 
-  const supabase = await createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient({
+    cookieMode: "read-write",
+  });
   const env = getSupabaseEnv();
   const { error } = await supabase.auth.resetPasswordForEmail(
     parsed.data.email,
@@ -178,7 +180,9 @@ export async function createOrganizationAction(
     return { error: "Enter a valid organization name and URL-safe slug." };
   }
 
-  const supabase = await createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient({
+    cookieMode: "read-write",
+  });
   const {
     data: { user },
     error: authError,
@@ -186,6 +190,10 @@ export async function createOrganizationAction(
 
   if (authError || !user) {
     redirect("/login");
+  }
+
+  if (!user.email_confirmed_at) {
+    redirect("/verify-email");
   }
 
   const { data: organizationId, error } = await supabase.rpc(
@@ -222,7 +230,9 @@ export async function selectOrganizationAction(
     return { error: "Choose an organization." };
   }
 
-  const supabase = await createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient({
+    cookieMode: "read-write",
+  });
   const {
     data: { user },
     error: authError,
@@ -230,6 +240,10 @@ export async function selectOrganizationAction(
 
   if (authError || !user) {
     redirect("/login");
+  }
+
+  if (!user.email_confirmed_at) {
+    redirect("/verify-email");
   }
 
   const { data: membership, error } = await supabase

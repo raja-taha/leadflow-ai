@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { logoutAction } from "@/app/(auth)/actions";
+import { DashboardNav } from "@/components/dashboard/dashboard-nav";
 import type { OrganizationContext } from "@/lib/security/organization-context";
 
 export function DashboardShell({
@@ -11,52 +12,39 @@ export function DashboardShell({
   children: ReactNode;
 }) {
   return (
-    <main className="min-h-screen md:flex">
-      <aside className="flex flex-col border-b border-slate-200 bg-white px-5 py-5 md:min-h-screen md:w-64 md:border-b-0 md:border-r">
+    <main className="min-h-screen bg-[#f4f6f8] md:flex">
+      <aside className="flex flex-col bg-[#102033] px-5 py-6 text-white md:min-h-screen md:w-72">
         <Link
-          className="text-lg font-bold tracking-tight text-slate-900"
+          className="text-lg font-semibold tracking-tight"
           href="/dashboard"
         >
-          LeadFlow <span className="text-indigo-600">AI</span>
+          LeadFlow <span className="text-sky-300">AI</span>
         </Link>
-        <div className="mt-7 rounded-lg bg-slate-50 p-3">
-          <p className="truncate text-sm font-semibold text-slate-900">
+        <p className="mt-1 text-xs uppercase tracking-[0.18em] text-slate-400">
+          Agency workspace
+        </p>
+        <div className="mt-7 rounded-xl border border-white/10 bg-white/5 p-3">
+          <p className="truncate text-sm font-semibold">
             {context.organizationName}
           </p>
-          <p className="mt-1 text-xs capitalize text-slate-500">
+          <p className="mt-1 text-xs capitalize text-slate-400">
             {context.role}
           </p>
           <Link
-            className="mt-2 inline-block text-xs font-medium text-indigo-700"
+            className="mt-3 inline-block text-xs font-medium text-sky-300 hover:text-sky-200"
             href="/organizations/select"
           >
             Switch organization
           </Link>
         </div>
-        <nav
-          aria-label="Main navigation"
-          className="mt-5 flex gap-2 md:flex-col"
-        >
-          <Link
-            className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
-            href="/dashboard"
-          >
-            Overview
-          </Link>
-          <Link
-            className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
-            href="/dashboard/leads"
-          >
-            Leads
-          </Link>
-        </nav>
-        <div className="mt-auto hidden border-t border-slate-200 pt-4 md:block">
-          <p className="truncate text-xs text-slate-600">
+        <DashboardNav />
+        <div className="mt-auto hidden border-t border-white/10 pt-4 md:block">
+          <p className="truncate text-xs text-slate-400">
             {context.userEmail ?? "Signed-in user"}
           </p>
           <form action={logoutAction} className="mt-3">
             <button
-              className="text-sm font-medium text-slate-700 hover:text-red-700"
+              className="text-sm font-medium text-slate-200 hover:text-white"
               type="submit"
             >
               Sign out

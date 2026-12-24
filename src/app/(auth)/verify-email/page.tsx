@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export default function VerifyEmailPage() {
   return (
-    <section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 shadow-sm">
+    <section className="w-full max-w-md rounded-2xl border border-[#e4e9ef] bg-white p-8 shadow-[0_18px_50px_rgba(16,32,51,0.06)]">
       <h1 className="text-2xl font-semibold tracking-tight text-slate-950">
         Check your email
       </h1>
@@ -11,7 +11,7 @@ export default function VerifyEmailPage() {
         Follow it to continue to organization setup.
       </p>
       <Link
-        className="mt-6 inline-block text-sm font-medium text-indigo-700"
+        className="mt-6 inline-block text-sm font-medium text-[#1f4f8a]"
         href="/login"
       >
         Return to sign in

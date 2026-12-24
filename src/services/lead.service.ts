@@ -6,7 +6,12 @@ import { getOrganizationContext } from "@/lib/security/organization-context";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
-import type { Lead, LeadListQuery, LeadOverview } from "@/types/lead";
+import type {
+  DashboardSummary,
+  Lead,
+  LeadListQuery,
+  LeadOverview,
+} from "@/types/lead";
 import {
   leadIdSchema,
   leadMutationSchema,
@@ -68,6 +73,45 @@ async function loadMembers(
   }
 
   return data;
+}
+
+export async function getDashboardSummary(): Promise<DashboardSummary> {
+  const context = await getOrganizationContext();
+  const supabase = await createSupabaseServerClient();
+  const [statsResult, leadsResult] = await Promise.all([
+    supabase.rpc("get_lead_stats", {
+      p_organization_id: context.organizationId,
+    }),
+    supabase
+      .from("leads")
+      .select("*")
+      .eq("organization_id", context.organizationId)
+      .order("created_at", { ascending: false })
+      .limit(5),
+  ]);
+
+  if (statsResult.error) {
+    databaseError("Could not load lead statistics.", statsResult.error);
+  }
+  if (leadsResult.error) {
+    databaseError(
+      "Could not load recent leads for this organization.",
+      leadsResult.error,
+    );
+  }
+
+  const stats = statsResult.data[0];
+  if (!stats) {
+    databaseError(
+      "Lead statistics were unavailable.",
+      new Error("Missing stats"),
+    );
+  }
+
+  return {
+    stats,
+    recentLeads: leadsResult.data ?? [],
+  };
 }
 
 export async function getLeadOverview(

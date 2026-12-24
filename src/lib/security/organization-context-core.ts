@@ -46,6 +46,17 @@ export class OrganizationAccessDeniedError extends AppError {
   }
 }
 
+export class EmailVerificationRequiredError extends AppError {
+  constructor() {
+    super(
+      "Verify your email address before continuing.",
+      "EMAIL_VERIFICATION_REQUIRED",
+      403,
+    );
+    this.name = "EmailVerificationRequiredError";
+  }
+}
+
 export function resolveOrganizationMembership(
   userId: string | null,
   memberships: OrganizationMembership[],

@@ -15,6 +15,10 @@ export default async function OnboardingPage() {
     redirect("/login");
   }
 
+  if (!user.email_confirmed_at) {
+    redirect("/verify-email");
+  }
+
   const { data: membership, error } = await supabase
     .from("organization_members")
     .select("organization_id")

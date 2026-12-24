@@ -1,9 +1,15 @@
 import type { Metadata } from "next";
+import { Source_Sans_3 } from "next/font/google";
 import "./globals.css";
+
+const sourceSans = Source_Sans_3({
+  subsets: ["latin"],
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "LeadFlow AI",
-  description: "A workspace for your agency.",
+  description: "Lead qualification workspace for digital agencies.",
 };
 
 export default function RootLayout({
@@ -13,7 +19,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body suppressHydrationWarning>{children}</body>
+      <body className={sourceSans.className} suppressHydrationWarning>
+        {children}
+      </body>
     </html>
   );
 }

@@ -32,3 +32,8 @@ export type LeadOverview = {
   page: number;
   pageSize: number;
 };
+
+export type DashboardSummary = {
+  stats: LeadStats;
+  recentLeads: Lead[];
+};

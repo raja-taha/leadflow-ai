@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import {
   AuthenticationRequiredError,
+  EmailVerificationRequiredError,
   OrganizationAccessDeniedError,
   OrganizationMembershipMissingError,
   getOrganizationContext,
@@ -20,6 +21,10 @@ export default async function DashboardLayout({
   } catch (error) {
     if (error instanceof AuthenticationRequiredError) {
       redirect("/login");
+    }
+
+    if (error instanceof EmailVerificationRequiredError) {
+      redirect("/verify-email");
     }
 
     if (error instanceof OrganizationMembershipMissingError) {

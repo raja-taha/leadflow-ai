@@ -18,7 +18,7 @@ function listHref(query: LeadListQuery, page: number): string {
 
 function StatCard({ label, value }: { label: string; value: number }) {
   return (
-    <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <article className="rounded-2xl border border-[#e4e9ef] bg-white p-4 shadow-[0_10px_30px_rgba(16,32,51,0.04)]">
       <p className="text-sm font-medium text-slate-500">{label}</p>
       <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-950">
         {value.toLocaleString()}
@@ -27,15 +27,29 @@ function StatCard({ label, value }: { label: string; value: number }) {
   );
 }
 
-function Badge({ children, tone }: { children: string; tone: string }) {
-  return (
-    <span
-      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${tone}`}
-    >
-      {children}
-    </span>
-  );
+function statusTone(status: string): string {
+  switch (status) {
+    case "qualified":
+      return "bg-emerald-50 text-emerald-800";
+    case "converted":
+      return "bg-sky-50 text-sky-800";
+    case "lost":
+      return "bg-slate-100 text-slate-600";
+    case "contacted":
+      return "bg-amber-50 text-amber-800";
+    default:
+      return "bg-[#eef3f9] text-[#1f4f8a]";
+  }
 }
+
+function temperatureTone(temperature: string): string {
+  if (temperature === "hot") return "bg-orange-50 text-orange-800";
+  if (temperature === "cold") return "bg-slate-100 text-slate-600";
+  return "bg-amber-50 text-amber-800";
+}
+
+const fieldClass =
+  "mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#1f4f8a] focus:ring-2 focus:ring-[#d7e4f4]";
 
 export function LeadList({
   overview,
@@ -56,18 +70,18 @@ export function LeadList({
     <div className="mx-auto max-w-7xl">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-sm font-medium text-indigo-700">
+          <p className="text-sm font-medium text-[#1f4f8a]">
             Organization pipeline
           </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">
             Leads
           </h1>
           <p className="mt-2 text-sm text-slate-600">
-            Search, qualify, and organize leads for this workspace.
+            Search, qualify, and organize inbound work for this workspace.
           </p>
         </div>
         <Link
-          className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+          className="rounded-lg bg-[#1f4f8a] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#173c6b]"
           href="/dashboard/leads/new"
         >
           Add lead
@@ -87,13 +101,13 @@ export function LeadList({
 
       <form
         action="/dashboard/leads"
-        className="mt-6 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4"
+        className="mt-6 grid gap-3 rounded-2xl border border-[#e4e9ef] bg-white p-4 shadow-[0_10px_30px_rgba(16,32,51,0.04)] sm:grid-cols-2 lg:grid-cols-4"
         method="get"
       >
         <label className="text-sm font-medium text-slate-700" htmlFor="q">
           Search
           <input
-            className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2"
+            className={fieldClass}
             defaultValue={query.q}
             id="q"
             maxLength={100}
@@ -105,7 +119,7 @@ export function LeadList({
         <label className="text-sm font-medium text-slate-700" htmlFor="status">
           Status
           <select
-            className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2 capitalize"
+            className={`${fieldClass} capitalize`}
             defaultValue={query.status ?? ""}
             id="status"
             name="status"
@@ -126,7 +140,7 @@ export function LeadList({
         >
           Temperature
           <select
-            className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2 capitalize"
+            className={`${fieldClass} capitalize`}
             defaultValue={query.temperature ?? ""}
             id="temperature"
             name="temperature"
@@ -149,7 +163,7 @@ export function LeadList({
         >
           Assignment
           <select
-            className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2"
+            className={fieldClass}
             defaultValue={query.assignee ?? ""}
             id="assignee"
             name="assignee"
@@ -166,7 +180,7 @@ export function LeadList({
         <label className="text-sm font-medium text-slate-700" htmlFor="sortBy">
           Sort by
           <select
-            className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2"
+            className={fieldClass}
             defaultValue={query.sortBy}
             id="sortBy"
             name="sortBy"
@@ -184,7 +198,7 @@ export function LeadList({
         >
           Direction
           <select
-            className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2"
+            className={fieldClass}
             defaultValue={query.direction}
             id="direction"
             name="direction"
@@ -202,7 +216,7 @@ export function LeadList({
           </button>
           {hasFilters && (
             <Link
-              className="px-2 py-2 text-sm font-medium text-indigo-700"
+              className="px-2 py-2 text-sm font-medium text-[#1f4f8a]"
               href="/dashboard/leads"
             >
               Clear filters
@@ -211,7 +225,7 @@ export function LeadList({
         </div>
       </form>
 
-      <section className="mt-6 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <section className="mt-6 overflow-hidden rounded-2xl border border-[#e4e9ef] bg-white shadow-[0_10px_30px_rgba(16,32,51,0.04)]">
         {overview.leads.length === 0 ? (
           <div className="px-6 py-14 text-center">
             <h2 className="text-lg font-semibold text-slate-900">
@@ -231,7 +245,7 @@ export function LeadList({
             <div className="mt-5 flex justify-center gap-3">
               {overview.totalCount === 0 && !hasFilters ? (
                 <Link
-                  className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white"
+                  className="rounded-lg bg-[#1f4f8a] px-4 py-2 text-sm font-semibold text-white"
                   href="/dashboard/leads/new"
                 >
                   Add your first lead
@@ -296,7 +310,7 @@ export function LeadList({
                     <tr className="text-slate-700" key={lead.id}>
                       <td className="px-4 py-3">
                         <Link
-                          className="font-semibold text-slate-900 hover:text-indigo-700"
+                          className="font-semibold text-slate-900 hover:text-[#1f4f8a]"
                           href={`/dashboard/leads/${lead.id}`}
                         >
                           {lead.name}
@@ -306,20 +320,18 @@ export function LeadList({
                       <td className="px-4 py-3">{lead.email}</td>
                       <td className="px-4 py-3">{lead.source ?? "—"}</td>
                       <td className="px-4 py-3">
-                        <Badge tone="bg-indigo-50 text-indigo-700">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${statusTone(lead.status)}`}
+                        >
                           {lead.status}
-                        </Badge>
+                        </span>
                       </td>
                       <td className="px-4 py-3">
-                        <Badge
-                          tone={
-                            lead.temperature === "hot"
-                              ? "bg-orange-50 text-orange-700"
-                              : "bg-slate-100 text-slate-700"
-                          }
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium capitalize ${temperatureTone(lead.temperature)}`}
                         >
                           {lead.temperature}
-                        </Badge>
+                        </span>
                       </td>
                       <td className="px-4 py-3">
                         {member?.full_name ??
@@ -334,7 +346,7 @@ export function LeadList({
                       <td className="px-4 py-3">
                         <div className="flex gap-3">
                           <Link
-                            className="font-medium text-indigo-700 hover:text-indigo-900"
+                            className="font-medium text-[#1f4f8a] hover:text-[#173c6b]"
                             href={`/dashboard/leads/${lead.id}`}
                           >
                             View

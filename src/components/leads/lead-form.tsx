@@ -30,7 +30,7 @@ function TextField({
     <label className="block text-sm font-medium text-slate-700" htmlFor={id}>
       {label}
       <input
-        className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2.5 text-slate-950 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+        className="mt-1.5 block w-full rounded-lg border border-slate-300 px-3 py-2.5 text-slate-950 outline-none focus:border-[#1f4f8a] focus:ring-2 focus:ring-[#d7e4f4]"
         defaultValue={defaultValue ?? ""}
         id={id}
         maxLength={id === "message" ? 10000 : undefined}
@@ -56,7 +56,7 @@ export function LeadForm({
   return (
     <form
       action={formAction}
-      className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7"
+      className="space-y-5 rounded-2xl border border-[#e4e9ef] bg-white p-5 shadow-[0_10px_30px_rgba(16,32,51,0.04)] sm:p-7"
     >
       {lead && <input name="leadId" type="hidden" value={lead.id} />}
       <div className="grid gap-4 sm:grid-cols-2">
@@ -137,7 +137,7 @@ export function LeadForm({
       >
         Original inquiry
         <textarea
-          className="mt-1.5 block min-h-32 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-slate-950 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+          className="mt-1.5 block min-h-32 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-slate-950 outline-none focus:border-[#1f4f8a] focus:ring-2 focus:ring-[#d7e4f4]"
           defaultValue={lead?.message ?? ""}
           id="message"
           maxLength={10000}
@@ -152,7 +152,7 @@ export function LeadForm({
       )}
       <div className="flex flex-wrap gap-3">
         <button
-          className="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+          className="rounded-lg bg-[#1f4f8a] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#173c6b] disabled:opacity-60"
           disabled={pending}
           type="submit"
         >

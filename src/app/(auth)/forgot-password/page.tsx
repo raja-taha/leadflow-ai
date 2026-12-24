@@ -11,7 +11,7 @@ export default function ForgotPasswordPage() {
       title="Reset your password"
     >
       <AuthField autoComplete="email" id="email" label="Email" type="email" />
-      <Link className="block text-sm font-medium text-indigo-700" href="/login">
+      <Link className="block text-sm font-medium text-[#1f4f8a]" href="/login">
         Return to sign in
       </Link>
     </AuthForm>

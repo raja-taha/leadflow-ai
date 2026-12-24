@@ -22,18 +22,22 @@ Copy-Item .env.example .env.local
 
 Set the following values in `.env.local`:
 
-| Variable                               | Required   | Purpose                                                 |
-| -------------------------------------- | ---------- | ------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`             | Yes        | Supabase project URL; public                            |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes        | Supabase publishable key; public, protected by RLS      |
-| `NEXT_PUBLIC_SITE_URL`                 | Yes        | Public application origin, e.g. `http://localhost:3000` |
-| `OPENAI_API_KEY`                       | Yes for AI | OpenAI secret; server-side only                         |
-| `AI_PROVIDER`                          | No         | Currently `openai`                                      |
-| `OPENAI_MODEL`                         | No         | Defaults to `gpt-4.1-mini`                              |
+| Variable                               | Required   | Purpose                                                    |
+| -------------------------------------- | ---------- | ---------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Yes        | Supabase project URL; public                               |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes        | Supabase publishable key; public, protected by RLS         |
+| `NEXT_PUBLIC_SITE_URL`                 | Yes        | Public application origin, e.g. `http://localhost:3000`    |
+| `SUPABASE_SERVICE_ROLE_KEY`            | Yes for AI | Server-only key used only to persist qualification results |
+| `OPENAI_API_KEY`                       | Yes for AI | OpenAI secret; server-side only                            |
+| `AI_PROVIDER`                          | No         | Currently `openai`                                         |
+| `OPENAI_MODEL`                         | No         | Defaults to `gpt-4.1-mini`                                 |
 
 The Supabase URL and publishable key are safe for browser use. Never use a
 Supabase secret/service-role key, database password, or OpenAI key in
 `NEXT_PUBLIC_*` variables or client-side code. Do not commit `.env.local`.
+Lead reads and writes still use the signed-in user session. The service-role
+key is used only after the server has verified organization membership, and
+only to complete or fail a qualification attempt.
 
 ## Supabase setup
 
@@ -120,10 +124,13 @@ The migration
 `supabase/migrations/20261224170000_ai_lead_qualification.sql` adds the
 organization-scoped qualification history and token-usage tables plus
 authorization-checked completion/failure functions. Apply it after the tenancy
-and lead-query migrations. RLS isolates both new tables, and no existing
-policies are changed. Usage rows store provider, model, token counts, status,
-organization, and lead ID—never the prompt or API secret. Migrations have not
-been applied or tested against a live Supabase project here.
+and lead-query migrations. Then apply
+`supabase/migrations/20261224180000_lock_qualification_writes.sql`, which
+restricts those completion and failure functions to the server-only service
+role so a browser session cannot forge a qualification result. RLS isolates
+both new tables, and no existing lead policies are changed. Usage rows store
+provider, model, token counts, status, organization, and lead ID—never the
+prompt or API secret.
 
 For a manual workflow check, create a lead with an inquiry, verify the detail
 page transitions from pending to completed, and confirm the score, signal
@@ -177,7 +184,9 @@ After applying all migrations to a test project:
    project, and RLS has not been live-tested here.
 
 RLS must remain enabled if new tables are added. Never use a service-role key
-for user-facing requests because it bypasses RLS.
+for user-facing lead, membership, or organization requests because it bypasses
+RLS. The only server-side service-role use is qualification completion and
+failure after membership has already been verified.
 
 ## Development and validation
 

@@ -19,7 +19,7 @@ export default function LoginPage() {
       />
       <p className="text-right text-sm">
         <Link
-          className="font-medium text-indigo-700 hover:text-indigo-800"
+          className="font-medium text-[#1f4f8a] hover:text-[#173c6b]"
           href="/forgot-password"
         >
           Forgot password?
@@ -27,7 +27,7 @@ export default function LoginPage() {
       </p>
       <p className="text-sm text-slate-600">
         New to LeadFlow AI?{" "}
-        <Link className="font-medium text-indigo-700" href="/register">
+        <Link className="font-medium text-[#1f4f8a]" href="/register">
           Create an account
         </Link>
       </p>
