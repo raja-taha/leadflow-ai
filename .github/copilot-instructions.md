@@ -21,15 +21,17 @@ Build a multi-tenant AI-powered lead management SaaS.
 - Use modular monolith architecture.
 - Keep API routes thin.
 - Put business logic in services.
-- Keep OpenAI integration in src/lib/ai.
+- Keep provider implementations in src/lib/ai/providers and shared interfaces
+  and selection in src/lib/ai. Application code must use the AIProvider
+  interface and must not call provider SDKs directly.
 - Keep agent logic in src/agents.
 - Use server-side API calls only.
 - Never expose secrets to the browser.
 
 ## AI Rules
 
-- Use OpenAI API exclusively
-  for application AI functionality.
+- Use the configured AI provider interface for application AI functionality;
+  OpenAI is the initial provider.
 - Use configurable model IDs.
 - Validate structured model outputs.
 - Limit token usage.

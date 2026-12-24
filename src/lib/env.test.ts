@@ -9,7 +9,19 @@ describe("validateServerEnv", () => {
       OPENAI_API_KEY: "unit-test-api-key",
     });
 
+    expect(env.AI_PROVIDER).toBe("openai");
     expect(env.OPENAI_MODEL).toBe("gpt-4.1-mini");
+  });
+
+  it("rejects unsupported AI providers", () => {
+    expect(() =>
+      validateServerEnv({
+        SUPABASE_URL: "https://project.supabase.co",
+        SUPABASE_ANON_KEY: "unit-test-public-key",
+        AI_PROVIDER: "unsupported",
+        OPENAI_API_KEY: "unit-test-api-key",
+      }),
+    ).toThrow("AI_PROVIDER");
   });
 
   it("reports missing variable names without including their values", () => {

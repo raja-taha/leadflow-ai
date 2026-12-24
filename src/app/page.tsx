@@ -6,10 +6,16 @@ export default function DashboardPage() {
   return (
     <main className="min-h-screen md:flex">
       <aside className="border-b border-slate-200 bg-white px-5 py-5 md:min-h-screen md:w-64 md:border-b-0 md:border-r">
-        <Link className="text-lg font-bold tracking-tight text-slate-900" href="/">
+        <Link
+          className="text-lg font-bold tracking-tight text-slate-900"
+          href="/"
+        >
           LeadFlow <span className="text-indigo-600">AI</span>
         </Link>
-        <nav aria-label="Main navigation" className="mt-7 flex gap-2 md:flex-col">
+        <nav
+          aria-label="Main navigation"
+          className="mt-7 flex gap-2 md:flex-col"
+        >
           {navItems.map((item, index) => (
             <Link
               aria-current={index === 0 ? "page" : undefined}
@@ -29,7 +35,9 @@ export default function DashboardPage() {
 
       <section className="flex-1 px-5 py-8 sm:px-8 md:px-10">
         <header className="mx-auto max-w-5xl">
-          <p className="text-sm font-medium text-indigo-700">Your agency workspace</p>
+          <p className="text-sm font-medium text-indigo-700">
+            Your agency workspace
+          </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">
             Welcome to LeadFlow AI
           </h1>

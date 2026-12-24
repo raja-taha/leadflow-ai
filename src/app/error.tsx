@@ -23,7 +23,8 @@ export default function ErrorPage({
           Something went wrong
         </h1>
         <p className="mt-3 text-sm leading-6 text-slate-600">
-          The page could not be displayed. Try again, or return to the dashboard.
+          The page could not be displayed. Try again, or return to the
+          dashboard.
         </p>
         <div className="mt-6 flex justify-center gap-3">
           <button
