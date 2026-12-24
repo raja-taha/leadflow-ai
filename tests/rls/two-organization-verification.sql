@@ -95,6 +95,38 @@ begin
     raise exception 'Org A user deleted an Org B email draft';
   end if;
 
+  delete from public.leads
+  where id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  get diagnostics affected_rows = row_count;
+  if affected_rows <> 0 then
+    raise exception 'Org A user deleted an Org B lead';
+  end if;
+
+  if (select total_leads from public.get_lead_stats('<ORG_B_UUID>')) <> 0
+    or (select count(*) from public.list_organization_member_options(
+      '<ORG_B_UUID>'
+    )) <> 0 then
+    raise exception 'Org A user accessed Org B lead/member summaries';
+  end if;
+
+  begin
+    insert into public.leads (
+      organization_id,
+      assigned_to,
+      name,
+      email
+    )
+    values (
+      '<ORG_A_UUID>',
+      '<USER_B_UUID>',
+      'Cross-organization assignment attempt',
+      'assignment@example.test'
+    );
+    raise exception 'Org A user assigned a lead to an Org B user';
+  exception when foreign_key_violation then
+    null;
+  end;
+
   begin
     insert into public.leads (organization_id, name, email)
     values ('<ORG_B_UUID>', 'Unauthorized lead', 'unauthorized@example.test');

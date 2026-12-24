@@ -76,17 +76,58 @@ migration there.
   and preserve at least one owner.
 - The database migration enables RLS for organizations, memberships, leads,
   follow-up tasks, and email drafts. Email drafts cannot be marked sent by an
-  authenticated client. No lead CRUD UI or email sending is implemented.
+  authenticated client. Email sending is not implemented.
 - No migration is applied automatically by the app.
+
+### Lead management
+
+The authenticated dashboard includes `/dashboard/leads` for organization-scoped
+lead search, filters, sorting, pagination, status and temperature totals,
+assignment, creation, editing, details, and deletion. Lead operations run in
+server actions/services using the signed-in Supabase session; the organization
+ID is resolved from the server-side membership context, not accepted from form
+data. Assignments are checked against active-organization membership. The
+database's existing RLS remains authoritative, and its delete policy limits
+lead deletion to owners and admins. Deleting a lead also deletes its related
+follow-up tasks and email drafts according to the existing foreign keys.
+
+The migration `supabase/migrations/20261224160000_lead_query_support.sql`
+adds the protected statistics and organization-member option functions used by
+the list and assignment selector. Apply it after the initial tenancy migration
+using the Supabase setup instructions above. It does not modify existing
+policies. These functions and policies have not been tested against a live
+Supabase project in this repository.
+
+### Lead module manual test
+
+1. Apply both migrations to a local or disposable Supabase project and start
+   the app with `npm run dev`.
+2. Register and verify two different users; create Organization A for the
+   first and Organization B for the second.
+3. As the Organization A user, create a lead, assign it to an Organization A
+   member if available, then exercise search, each filter, sorting,
+   pagination, detail, edit, status/temperature changes, and delete
+   confirmation. Verify the overview totals update.
+4. As the Organization B user, verify that Organization A's lead is absent
+   from the list and that opening its known `/dashboard/leads/<lead-uuid>`
+   and edit URLs returns not found. Try changing list filters and query
+   parameters; they must never reveal the other organization's rows.
+5. To exercise database-enforced isolation and role restrictions, follow the
+   two-organization RLS script below with separate test users. The SQL script
+   checks cross-organization reads, updates, inserts, deletes, assignment
+   membership constraints, and membership role changes under authenticated
+   claims. Do not treat unit tests or this UI check as a substitute for running
+   that script against the target database.
 
 ### Two-organization RLS verification
 
 After applying the migration to a test project:
 
-1. Register User A and User B, verify both emails, and create separate Org A
-   and Org B workspaces.
-2. Register User C. Find the three user IDs in `auth.users` and the organization
-   IDs in `public.organizations`.
+1. Register Users A, B, C, and D and verify their emails. Create separate
+   Organization A and Organization B workspaces for Users A and B.
+2. Find all four user IDs in `auth.users` and both organization IDs in
+   `public.organizations`. The script adds User C as an Org A admin and User D
+   as an Org A member inside its rollback-only transaction.
 3. In the Supabase SQL Editor, open
    `tests/rls/two-organization-verification.sql`, replace its UUID placeholders,
    and run it as the database administrator.

@@ -205,6 +205,25 @@ export type Database = {
         Args: { p_organization_id: string; p_user_id: string };
         Returns: undefined;
       };
+      list_organization_member_options: {
+        Args: { p_organization_id: string };
+        Returns: {
+          user_id: string;
+          role: OrganizationRole;
+          email: string | null;
+          full_name: string | null;
+        }[];
+      };
+      get_lead_stats: {
+        Args: { p_organization_id: string };
+        Returns: {
+          total_leads: number;
+          new_leads: number;
+          qualified_leads: number;
+          converted_leads: number;
+          hot_leads: number;
+        }[];
+      };
     };
     Enums: {
       organization_role: OrganizationRole;

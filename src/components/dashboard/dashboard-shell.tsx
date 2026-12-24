@@ -38,11 +38,16 @@ export function DashboardShell({
           className="mt-5 flex gap-2 md:flex-col"
         >
           <Link
-            aria-current="page"
-            className="rounded-lg bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-700"
+            className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
             href="/dashboard"
           >
             Overview
+          </Link>
+          <Link
+            className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+            href="/dashboard/leads"
+          >
+            Leads
           </Link>
         </nav>
         <div className="mt-auto hidden border-t border-slate-200 pt-4 md:block">
