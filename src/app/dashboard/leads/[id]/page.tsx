@@ -1,12 +1,19 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppError } from "@/lib/errors";
+import { defaultFollowupDueLocal } from "@/lib/timezone";
 import { getLeadDetail } from "@/services/lead.service";
 import { getLeadQualification } from "@/services/qualification.service";
 import { getLeadEmailDrafts } from "@/services/email-draft.service";
 import { getOrganizationProfile } from "@/services/organization-profile.service";
 import { QualificationPanel } from "@/components/leads/qualification-panel";
 import { EmailDraftPanel } from "@/components/leads/email-draft-panel";
+import { LeadFollowupPanel } from "@/components/leads/lead-followup-panel";
+import { getLeadFollowups } from "@/services/followup.service";
+import {
+  getLatestLeadRecommendation,
+  recommendedDueAtLocal,
+} from "@/services/followup-recommendation.service";
 
 function Detail({ label, value }: { label: string; value: string | null }) {
   return (
@@ -65,6 +72,25 @@ export default async function LeadDetailPage({
         profile.emailSignature,
       ].some((value) => !value)
     : true;
+
+  let followups: Awaited<ReturnType<typeof getLeadFollowups>> | null = null;
+  let recommendation: Awaited<ReturnType<typeof getLatestLeadRecommendation>> =
+    null;
+  let suggestedDueAtLocal: string | null = null;
+  try {
+    [followups, recommendation] = await Promise.all([
+      getLeadFollowups(id),
+      getLatestLeadRecommendation(id),
+    ]);
+    if (recommendation) {
+      suggestedDueAtLocal = await recommendedDueAtLocal(recommendation);
+    }
+  } catch (error) {
+    if (error instanceof AppError && error.code === "LEAD_NOT_FOUND") {
+      notFound();
+    }
+    followups = null;
+  }
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -159,6 +185,28 @@ export default async function LeadDetailPage({
           leadId={lead.id}
           profileIncomplete={profileIncomplete}
         />
+      )}
+      {followups ? (
+        <LeadFollowupPanel
+          canDelete={role !== "member"}
+          completed={followups.completed}
+          leadId={lead.id}
+          members={followups.members}
+          overdue={followups.overdue}
+          recommendation={recommendation}
+          defaultDueAtLocal={defaultFollowupDueLocal(followups.timeZone)}
+          suggestedDueAtLocal={suggestedDueAtLocal}
+          timeZone={followups.timeZone}
+          upcoming={followups.upcoming}
+        />
+      ) : (
+        <section className="mt-6 rounded-2xl border border-[#e4e9ef] bg-white p-5 shadow-[0_10px_30px_rgba(16,32,51,0.04)] sm:p-7">
+          <h2 className="text-xl font-semibold text-slate-950">Follow-ups</h2>
+          <p className="mt-2 text-sm text-slate-600">
+            Follow-up tools are unavailable until the latest database migration
+            is applied.
+          </p>
+        </section>
       )}
     </div>
   );

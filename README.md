@@ -31,6 +31,7 @@ Set the following values in `.env.local`:
 | `OPENAI_API_KEY`                       | Yes for AI | OpenAI secret; server-side only                            |
 | `AI_PROVIDER`                          | No         | Currently `openai`                                         |
 | `OPENAI_MODEL`                         | No         | Defaults to `gpt-4.1-mini`                                 |
+| `FOLLOWUP_CRON_SECRET`                 | For cron   | Server-only secret for the follow-up processing endpoint   |
 
 The Supabase URL and publishable key are safe for browser use. Never use a
 Supabase secret/service-role key, database password, or OpenAI key in
@@ -169,6 +170,27 @@ on approve/reject. This migration has not been applied to your database by
 the application. Usage logs store provider, model, token counts, status,
 organization, and lead ID only.
 
+### Follow-up scheduling
+
+`/dashboard/follow-ups` lists organization tasks with search, status, priority,
+assignment, due-date filters, sorting, and pagination. Lead pages can create
+tasks, review AI recommendations, and schedule a recommendation only after a
+member confirms the due time. Converted and lost leads do not receive routine
+AI recommendations. Drafts are never treated as sent messages, and missing
+reply data is left unknown.
+
+Apply `supabase/migrations/20261224200000_followup_management.sql` after the
+email-drafting migration. It adds task priority, stored recommendations,
+in-app notifications, and `organizations.timezone` (default `UTC`). Due times
+are stored in UTC and displayed in the organization timezone.
+
+Scheduled processing is available at `POST /api/internal/follow-ups/process`
+with `Authorization: Bearer $FOLLOWUP_CRON_SECRET`. The endpoint creates
+recommendations and in-app due/overdue notifications only. It does not create
+tasks, send email, or run on dashboard page loads. Do not enable an external
+cron job until you approve that deployment. The application has not applied
+this migration or configured the cron secret.
+
 ### Lead module manual test
 
 1. Apply all migrations to a local or disposable Supabase project and start
@@ -206,16 +228,18 @@ After applying all migrations to a test project:
    usage rows, tasks, and drafts; switches to the `authenticated` role with
    each user's JWT claims; checks cross-tenant reads, writes, deletes,
    qualification visibility and status-function authorization, usage logging,
-   agency-profile isolation, cross-tenant draft approval, and membership
-   escalation; checks last-owner protection; and rolls back its test rows.
+   agency-profile isolation, cross-tenant draft approval, follow-up
+   recommendation and notification isolation, and membership escalation;
+   checks last-owner protection; and rolls back its test rows.
 5. Treat any raised exception as a failed check. The script is a manual
    verification aid; this repository has not connected to your Supabase
    project, and RLS has not been live-tested here.
 
 RLS must remain enabled if new tables are added. Never use a service-role key
 for user-facing lead, membership, or organization requests because it bypasses
-RLS. The only server-side service-role use is qualification completion and
-failure after membership has already been verified.
+RLS. The service-role key is also used by the follow-up processing endpoint after
+the cron secret is verified. User-facing follow-up operations still use the
+signed-in session and RLS.
 
 ## Development and validation
 

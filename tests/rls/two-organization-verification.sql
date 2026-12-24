@@ -178,6 +178,8 @@ begin
   if (select count(*) from public.leads where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') <> 1
     or (select count(*) from public.leads where id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') <> 0
     or (select count(*) from public.followup_tasks where id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc') <> 0
+    or (select count(*) from public.organization_notifications where organization_id = '<ORG_B_UUID>') <> 0
+    or (select count(*) from public.followup_recommendations where organization_id = '<ORG_B_UUID>') <> 0
     or (select count(*) from public.email_drafts where id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd') <> 0
     or (select count(*) from public.organization_profiles where organization_id = '<ORG_B_UUID>') <> 0
     or (select count(*) from public.lead_qualifications where id = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee') <> 1

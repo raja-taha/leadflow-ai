@@ -2,6 +2,8 @@ import { getOrganizationContext } from "@/lib/security/organization-context";
 import { getOrganizationProfile } from "@/services/organization-profile.service";
 import { AgencyProfileForm } from "@/components/settings/agency-profile-form";
 import type { OrganizationProfile } from "@/types/organization-profile";
+import { TimezoneForm } from "@/components/settings/timezone-form";
+import { getOrganizationTimeZone } from "@/services/followup.service";
 
 export default async function SettingsPage() {
   const context = await getOrganizationContext();
@@ -12,6 +14,12 @@ export default async function SettingsPage() {
     profile = null;
   }
   const canEdit = context.role === "owner" || context.role === "admin";
+  let timeZone = "UTC";
+  try {
+    timeZone = await getOrganizationTimeZone();
+  } catch {
+    timeZone = "UTC";
+  }
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -35,6 +43,10 @@ export default async function SettingsPage() {
             migration is applied.
           </p>
         )}
+      </section>
+      <section className="mt-6 rounded-2xl border border-[#e4e9ef] bg-white p-5 shadow-[0_10px_30px_rgba(16,32,51,0.04)] sm:p-7">
+        <h2 className="text-lg font-semibold text-slate-950">Timezone</h2>
+        <TimezoneForm canEdit={canEdit} timeZone={timeZone} />
       </section>
     </div>
   );

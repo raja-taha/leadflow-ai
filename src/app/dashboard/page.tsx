@@ -1,6 +1,9 @@
 import { getOrganizationContext } from "@/lib/security/organization-context";
 import { getDashboardSummary } from "@/services/lead.service";
+import { listMyNotifications } from "@/services/notification.service";
+import { NotificationList } from "@/components/dashboard/notification-list";
 import Link from "next/link";
+import type { OrganizationNotification } from "@/types/followup";
 
 function StatCard({ label, value }: { label: string; value: number }) {
   return (
@@ -16,6 +19,12 @@ function StatCard({ label, value }: { label: string; value: number }) {
 export default async function DashboardPage() {
   const context = await getOrganizationContext();
   const summary = await getDashboardSummary();
+  let notifications: OrganizationNotification[] = [];
+  try {
+    notifications = await listMyNotifications();
+  } catch {
+    notifications = [];
+  }
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -117,6 +126,9 @@ export default async function DashboardPage() {
           </ul>
         )}
       </section>
+      <div className="mt-8">
+        <NotificationList notifications={notifications} />
+      </div>
     </div>
   );
 }

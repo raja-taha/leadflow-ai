@@ -3,6 +3,22 @@ export type LeadStatus =
   "new" | "contacted" | "qualified" | "converted" | "lost";
 export type LeadTemperature = "hot" | "warm" | "cold";
 export type FollowupStatus = "pending" | "completed" | "cancelled";
+export type FollowupPriority = "low" | "medium" | "high";
+export type FollowupSource = "manual" | "ai_recommendation";
+export type FollowupRecommendationStatus =
+  "pending" | "scheduled" | "dismissed" | "skipped";
+export type FollowupRecommendedAction =
+  | "request_additional_information"
+  | "schedule_discovery_call"
+  | "send_approved_response"
+  | "check_still_interested"
+  | "follow_up_unanswered_inquiry"
+  | "close_or_deprioritize";
+export type NotificationKind =
+  | "followup_due_today"
+  | "followup_overdue"
+  | "followup_assigned"
+  | "followup_completed";
 export type EmailDraftStatus = "draft" | "approved" | "rejected" | "sent";
 export type EmailDraftTone =
   "professional" | "friendly" | "conversational" | "persuasive" | "formal";
@@ -43,6 +59,7 @@ export type Database = {
           id: string;
           name: string;
           slug: string;
+          timezone: string;
           created_at: string;
           updated_at: string;
         },
@@ -50,6 +67,7 @@ export type Database = {
           id?: string;
           name: string;
           slug: string;
+          timezone?: string;
           created_at?: string;
           updated_at?: string;
         },
@@ -57,6 +75,7 @@ export type Database = {
           id?: string;
           name?: string;
           slug?: string;
+          timezone?: string;
           created_at?: string;
           updated_at?: string;
         }
@@ -179,6 +198,9 @@ export type Database = {
           description: string | null;
           due_at: string;
           status: FollowupStatus;
+          priority: FollowupPriority;
+          source: FollowupSource;
+          recommendation_id: string | null;
           created_at: string;
           updated_at: string;
         },
@@ -191,6 +213,9 @@ export type Database = {
           description?: string | null;
           due_at: string;
           status?: FollowupStatus;
+          priority?: FollowupPriority;
+          source?: FollowupSource;
+          recommendation_id?: string | null;
           created_at?: string;
           updated_at?: string;
         },
@@ -203,6 +228,9 @@ export type Database = {
           description?: string | null;
           due_at?: string;
           status?: FollowupStatus;
+          priority?: FollowupPriority;
+          source?: FollowupSource;
+          recommendation_id?: string | null;
           created_at?: string;
           updated_at?: string;
         }
@@ -366,6 +394,103 @@ export type Database = {
           input_tokens?: number | null;
           output_tokens?: number | null;
           status?: AIUsageStatus;
+          created_at?: string;
+        }
+      >;
+      followup_recommendations: Table<
+        {
+          id: string;
+          organization_id: string;
+          lead_id: string;
+          context_hash: string;
+          recommended_action: FollowupRecommendedAction;
+          suggested_follow_up_at: string;
+          suggested_title: string;
+          suggested_description: string | null;
+          reason: string;
+          priority: FollowupPriority;
+          human_review_needed: boolean;
+          known_facts: string[];
+          assumptions: string[];
+          status: FollowupRecommendationStatus;
+          model: string | null;
+          created_at: string;
+          updated_at: string;
+        },
+        {
+          id?: string;
+          organization_id: string;
+          lead_id: string;
+          context_hash: string;
+          recommended_action: FollowupRecommendedAction;
+          suggested_follow_up_at: string;
+          suggested_title: string;
+          suggested_description?: string | null;
+          reason: string;
+          priority: FollowupPriority;
+          human_review_needed?: boolean;
+          known_facts?: string[];
+          assumptions?: string[];
+          status?: FollowupRecommendationStatus;
+          model?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        },
+        {
+          id?: string;
+          organization_id?: string;
+          lead_id?: string;
+          context_hash?: string;
+          recommended_action?: FollowupRecommendedAction;
+          suggested_follow_up_at?: string;
+          suggested_title?: string;
+          suggested_description?: string | null;
+          reason?: string;
+          priority?: FollowupPriority;
+          human_review_needed?: boolean;
+          known_facts?: string[];
+          assumptions?: string[];
+          status?: FollowupRecommendationStatus;
+          model?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        }
+      >;
+      organization_notifications: Table<
+        {
+          id: string;
+          organization_id: string;
+          user_id: string;
+          task_id: string | null;
+          kind: NotificationKind;
+          title: string;
+          body: string;
+          occurrence_date: string | null;
+          read_at: string | null;
+          created_at: string;
+        },
+        {
+          id?: string;
+          organization_id: string;
+          user_id: string;
+          task_id?: string | null;
+          kind: NotificationKind;
+          title: string;
+          body: string;
+          occurrence_date?: string | null;
+          read_at?: string | null;
+          created_at?: string;
+        },
+        {
+          id?: string;
+          organization_id?: string;
+          user_id?: string;
+          task_id?: string | null;
+          kind?: NotificationKind;
+          title?: string;
+          body?: string;
+          occurrence_date?: string | null;
+          read_at?: string | null;
           created_at?: string;
         }
       >;

@@ -16,11 +16,16 @@ const supabaseServiceEnvSchema = supabaseEnvSchema.extend({
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
 });
 
+const followupCronEnvSchema = z.object({
+  FOLLOWUP_CRON_SECRET: z.string().min(16),
+});
+
 const serverEnvSchema = supabaseEnvSchema.extend(aiEnvSchema.shape).extend({
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
 });
 
 export type AIEnv = z.infer<typeof aiEnvSchema>;
+export type FollowupCronEnv = z.infer<typeof followupCronEnvSchema>;
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 export type SupabaseEnv = z.infer<typeof supabaseEnvSchema>;
 export type SupabaseServiceEnv = z.infer<typeof supabaseServiceEnvSchema>;
@@ -96,6 +101,16 @@ export function getSupabaseEnv(): SupabaseEnv {
 
 export function getSupabaseServiceEnv(): SupabaseServiceEnv {
   return validateSupabaseServiceEnv(process.env);
+}
+
+export function getFollowupCronEnv(): FollowupCronEnv {
+  const result = followupCronEnvSchema.safeParse(process.env);
+  if (!result.success) {
+    throw new Error(
+      "Invalid follow-up cron environment variables: FOLLOWUP_CRON_SECRET",
+    );
+  }
+  return result.data;
 }
 
 export function getServerEnv(): ServerEnv {
