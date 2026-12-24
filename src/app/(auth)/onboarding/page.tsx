@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { AuthField, AuthForm } from "@/components/auth/auth-form";
 import { createOrganizationAction } from "@/app/(auth)/actions";
+import { logger } from "@/lib/logger";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export default async function OnboardingPage() {
@@ -22,7 +23,12 @@ export default async function OnboardingPage() {
     .maybeSingle();
 
   if (error) {
-    throw new Error("Could not check organization onboarding status.");
+    logger.error(
+      `organization.onboarding.membership_lookup_failed:${error.code}`,
+    );
+    throw new Error(
+      "Could not check organization onboarding status. Verify the Supabase tenancy migration is applied.",
+    );
   }
 
   if (membership) {
