@@ -8,7 +8,11 @@ import { getLeadEmailDrafts } from "@/services/email-draft.service";
 import { getOrganizationProfile } from "@/services/organization-profile.service";
 import { QualificationPanel } from "@/components/leads/qualification-panel";
 import { EmailDraftPanel } from "@/components/leads/email-draft-panel";
+import { EmailActivitySection } from "@/components/leads/email-activity-section";
 import { LeadFollowupPanel } from "@/components/leads/lead-followup-panel";
+import { getCurrentMemberGmailConnection } from "@/services/gmail.service";
+import { listLeadEmailSendAttempts } from "@/services/email-sending.service";
+import type { EmailSendAttempt, GmailConnectionSummary } from "@/types/gmail";
 import { getLeadFollowups } from "@/services/followup.service";
 import {
   getLatestLeadRecommendation,
@@ -90,6 +94,24 @@ export default async function LeadDetailPage({
       notFound();
     }
     followups = null;
+  }
+
+  let gmailConnection: GmailConnectionSummary = {
+    connected: false,
+    emailAddress: null,
+    status: "unavailable",
+  };
+  let sendAttempts: EmailSendAttempt[] | null = null;
+  try {
+    [gmailConnection, sendAttempts] = await Promise.all([
+      getCurrentMemberGmailConnection(),
+      listLeadEmailSendAttempts(id),
+    ]);
+  } catch (error) {
+    if (error instanceof AppError && error.code === "LEAD_NOT_FOUND") {
+      notFound();
+    }
+    sendAttempts = null;
   }
 
   return (
@@ -181,11 +203,15 @@ export default async function LeadDetailPage({
       ) : (
         <EmailDraftPanel
           defaultTone={profile.defaultEmailTone ?? "professional"}
+          gmailConnection={gmailConnection}
           initialDrafts={drafts}
           leadId={lead.id}
           profileIncomplete={profileIncomplete}
+          recipient={lead.email}
+          sendAttempts={sendAttempts ?? []}
         />
       )}
+      <EmailActivitySection attempts={sendAttempts} />
       {followups ? (
         <LeadFollowupPanel
           canDelete={role !== "member"}

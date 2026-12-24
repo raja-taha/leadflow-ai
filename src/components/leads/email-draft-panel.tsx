@@ -3,11 +3,13 @@
 import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { emailDraftWorkflowAction } from "@/app/dashboard/leads/draft-actions";
+import { ApprovedEmailSendPanel } from "@/components/leads/approved-email-send-panel";
 import type {
   EmailDraftObjective,
   EmailDraftTone,
 } from "@/lib/supabase/database.types";
 import type { EmailDraft } from "@/types/email-draft";
+import type { EmailSendAttempt, GmailConnectionSummary } from "@/types/gmail";
 import {
   emailDraftObjectives,
   emailDraftTones,
@@ -181,11 +183,17 @@ export function EmailDraftPanel({
   initialDrafts,
   defaultTone,
   profileIncomplete,
+  recipient,
+  gmailConnection,
+  sendAttempts,
 }: {
   leadId: string;
   initialDrafts: EmailDraft[];
   defaultTone: EmailDraftTone;
   profileIncomplete: boolean;
+  recipient: string;
+  gmailConnection: GmailConnectionSummary;
+  sendAttempts: EmailSendAttempt[];
 }) {
   const [actionState, formAction, isPending] = useActionState(
     emailDraftWorkflowAction,
@@ -224,7 +232,8 @@ export function EmailDraftPanel({
           </h2>
           <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-500">
             Drafts stay in this workspace until a member approves or rejects
-            them. Approval does not send email.
+            them. Approval does not send email. Sending requires a separate
+            confirmation.
           </p>
         </div>
         {selected && (
@@ -273,6 +282,21 @@ export function EmailDraftPanel({
           {actionState.success}
         </p>
       )}
+
+      {selected &&
+        (selected.status === "approved" || selected.status === "sent") && (
+          <ApprovedEmailSendPanel
+            connection={gmailConnection}
+            draft={selected}
+            latestAttempt={
+              sendAttempts.find(
+                (attempt) => attempt.email_draft_id === selected.id,
+              ) ?? null
+            }
+            leadId={leadId}
+            recipient={recipient}
+          />
+        )}
 
       {selected && (
         <div className="mt-5 grid gap-4 lg:grid-cols-2">

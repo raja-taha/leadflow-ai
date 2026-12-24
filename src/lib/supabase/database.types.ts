@@ -43,6 +43,11 @@ export type QualificationErrorCode =
   | "invalid_output"
   | "interrupted"
   | "persistence_error";
+export type GmailConnectionScope = "member" | "organization";
+export type GmailConnectionStatus =
+  "connected" | "disconnected" | "revoked" | "error";
+export type EmailSendStatus =
+  "pending" | "sending" | "sent" | "failed" | "unknown";
 
 type Table<Row, Insert, Update> = {
   Row: Row;
@@ -494,6 +499,106 @@ export type Database = {
           created_at?: string;
         }
       >;
+      gmail_connections: Table<
+        {
+          id: string;
+          organization_id: string;
+          user_id: string | null;
+          scope: GmailConnectionScope;
+          provider: string;
+          email_address: string;
+          provider_account_id: string;
+          encrypted_access_token: string | null;
+          encrypted_refresh_token: string | null;
+          token_expires_at: string | null;
+          status: GmailConnectionStatus;
+          created_at: string;
+          updated_at: string;
+        },
+        {
+          id?: string;
+          organization_id: string;
+          user_id?: string | null;
+          scope?: GmailConnectionScope;
+          provider?: string;
+          email_address: string;
+          provider_account_id: string;
+          encrypted_access_token?: string | null;
+          encrypted_refresh_token?: string | null;
+          token_expires_at?: string | null;
+          status?: GmailConnectionStatus;
+          created_at?: string;
+          updated_at?: string;
+        },
+        {
+          id?: string;
+          organization_id?: string;
+          user_id?: string | null;
+          scope?: GmailConnectionScope;
+          provider?: string;
+          email_address?: string;
+          provider_account_id?: string;
+          encrypted_access_token?: string | null;
+          encrypted_refresh_token?: string | null;
+          token_expires_at?: string | null;
+          status?: GmailConnectionStatus;
+          created_at?: string;
+          updated_at?: string;
+        }
+      >;
+      email_send_attempts: Table<
+        {
+          id: string;
+          organization_id: string;
+          lead_id: string;
+          email_draft_id: string;
+          gmail_connection_id: string | null;
+          sent_by: string | null;
+          sender_email: string;
+          recipient: string;
+          subject: string;
+          status: EmailSendStatus;
+          provider_message_id: string | null;
+          error_code: string | null;
+          error_message: string | null;
+          created_at: string;
+          updated_at: string;
+        },
+        {
+          id?: string;
+          organization_id: string;
+          lead_id: string;
+          email_draft_id: string;
+          gmail_connection_id?: string | null;
+          sent_by?: string | null;
+          sender_email: string;
+          recipient: string;
+          subject: string;
+          status?: EmailSendStatus;
+          provider_message_id?: string | null;
+          error_code?: string | null;
+          error_message?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        },
+        {
+          id?: string;
+          organization_id?: string;
+          lead_id?: string;
+          email_draft_id?: string;
+          gmail_connection_id?: string | null;
+          sent_by?: string | null;
+          sender_email?: string;
+          recipient?: string;
+          subject?: string;
+          status?: EmailSendStatus;
+          provider_message_id?: string | null;
+          error_code?: string | null;
+          error_message?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        }
+      >;
     };
     Views: Record<string, never>;
     Functions: {
@@ -566,6 +671,13 @@ export type Database = {
         };
         Returns: boolean;
       };
+      complete_approved_email_send: {
+        Args: {
+          p_attempt_id: string;
+          p_provider_message_id: string;
+        };
+        Returns: boolean;
+      };
     };
     Enums: {
       organization_role: OrganizationRole;
@@ -573,6 +685,9 @@ export type Database = {
       lead_temperature: LeadTemperature;
       followup_status: FollowupStatus;
       email_draft_status: EmailDraftStatus;
+      gmail_connection_scope: GmailConnectionScope;
+      gmail_connection_status: GmailConnectionStatus;
+      email_send_status: EmailSendStatus;
     };
     CompositeTypes: Record<string, never>;
   };

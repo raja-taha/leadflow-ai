@@ -20,12 +20,30 @@ const followupCronEnvSchema = z.object({
   FOLLOWUP_CRON_SECRET: z.string().min(16),
 });
 
+const gmailOAuthEnvSchema = supabaseEnvSchema.extend({
+  GOOGLE_CLIENT_ID: z.string().min(1),
+  GOOGLE_CLIENT_SECRET: z.string().min(1),
+  GOOGLE_REDIRECT_URI: z.string().url(),
+  GMAIL_TOKEN_ENCRYPTION_KEY: z.string().min(32),
+  GMAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS: z.string().min(32).optional(),
+});
+
+const gmailEncryptionEnvSchema = z.object({
+  GMAIL_TOKEN_ENCRYPTION_KEY: z.string().min(32),
+  GMAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS: z.string().min(32).optional(),
+});
+
 const serverEnvSchema = supabaseEnvSchema.extend(aiEnvSchema.shape).extend({
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
 });
 
 export type AIEnv = z.infer<typeof aiEnvSchema>;
 export type FollowupCronEnv = z.infer<typeof followupCronEnvSchema>;
+export type GmailOAuthEnv = z.infer<typeof gmailOAuthEnvSchema>;
+export type GmailEncryptionEnv = {
+  current: string;
+  previous?: string;
+};
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 export type SupabaseEnv = z.infer<typeof supabaseEnvSchema>;
 export type SupabaseServiceEnv = z.infer<typeof supabaseServiceEnvSchema>;
@@ -101,6 +119,40 @@ export function getSupabaseEnv(): SupabaseEnv {
 
 export function getSupabaseServiceEnv(): SupabaseServiceEnv {
   return validateSupabaseServiceEnv(process.env);
+}
+
+export function getGmailOAuthEnv(): GmailOAuthEnv {
+  const result = gmailOAuthEnvSchema.safeParse(process.env);
+  if (!result.success) {
+    const invalidNames = [
+      ...new Set(result.error.issues.map((issue) => issue.path.join("."))),
+    ];
+    throw new Error(
+      `Invalid Gmail environment variables: ${invalidNames.join(", ")}`,
+    );
+  }
+  return result.data;
+}
+
+export function getGmailTokenEncryptionKeys(): GmailEncryptionEnv {
+  const result = gmailEncryptionEnvSchema.safeParse({
+    GMAIL_TOKEN_ENCRYPTION_KEY: process.env.GMAIL_TOKEN_ENCRYPTION_KEY,
+    GMAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS:
+      process.env.GMAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS || undefined,
+  });
+  if (!result.success) {
+    throw new Error(
+      "Invalid Gmail environment variables: GMAIL_TOKEN_ENCRYPTION_KEY",
+    );
+  }
+  return {
+    current: result.data.GMAIL_TOKEN_ENCRYPTION_KEY,
+    previous: result.data.GMAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS,
+  };
+}
+
+export function isGmailConfigured(): boolean {
+  return gmailOAuthEnvSchema.safeParse(process.env).success;
 }
 
 export function getFollowupCronEnv(): FollowupCronEnv {

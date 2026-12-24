@@ -22,23 +22,41 @@ Copy-Item .env.example .env.local
 
 Set the following values in `.env.local`:
 
-| Variable                               | Required   | Purpose                                                    |
-| -------------------------------------- | ---------- | ---------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`             | Yes        | Supabase project URL; public                               |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes        | Supabase publishable key; public, protected by RLS         |
-| `NEXT_PUBLIC_SITE_URL`                 | Yes        | Public application origin, e.g. `http://localhost:3000`    |
-| `SUPABASE_SERVICE_ROLE_KEY`            | Yes for AI | Server-only key used only to persist qualification results |
-| `OPENAI_API_KEY`                       | Yes for AI | OpenAI secret; server-side only                            |
-| `AI_PROVIDER`                          | No         | Currently `openai`                                         |
-| `OPENAI_MODEL`                         | No         | Defaults to `gpt-4.1-mini`                                 |
-| `FOLLOWUP_CRON_SECRET`                 | For cron   | Server-only secret for the follow-up processing endpoint   |
+| Variable                               | Required   | Purpose                                                             |
+| -------------------------------------- | ---------- | ------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Yes        | Supabase project URL; public                                        |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes        | Supabase publishable key; public, protected by RLS                  |
+| `NEXT_PUBLIC_SITE_URL`                 | Yes        | Public application origin, e.g. `http://localhost:3000`             |
+| `SUPABASE_SERVICE_ROLE_KEY`            | Yes for AI | Server-only key used only to persist qualification results          |
+| `OPENAI_API_KEY`                       | Yes for AI | OpenAI secret; server-side only                                     |
+| `AI_PROVIDER`                          | No         | Currently `openai`                                                  |
+| `OPENAI_MODEL`                         | No         | Defaults to `gpt-4.1-mini`                                          |
+| `FOLLOWUP_CRON_SECRET`                 | For cron   | Server-only secret for the follow-up processing endpoint            |
+| `GOOGLE_CLIENT_ID`                     | For Gmail  | Google OAuth client ID; server-side only                            |
+| `GOOGLE_CLIENT_SECRET`                 | For Gmail  | Google OAuth client secret; server-side only                        |
+| `GOOGLE_REDIRECT_URI`                  | For Gmail  | Exact callback URL, e.g. `http://localhost:3000/api/gmail/callback` |
+| `GMAIL_TOKEN_ENCRYPTION_KEY`           | For Gmail  | 32-byte server-only key used to encrypt Gmail tokens                |
+| `GMAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS`  | Rotation   | Optional previous encryption key during documented rotation         |
 
 The Supabase URL and publishable key are safe for browser use. Never use a
 Supabase secret/service-role key, database password, or OpenAI key in
 `NEXT_PUBLIC_*` variables or client-side code. Do not commit `.env.local`.
 Lead reads and writes still use the signed-in user session. The service-role
 key is used only after the server has verified organization membership, and
-only to complete or fail a qualification attempt.
+only to complete or fail a qualification attempt, persist encrypted Gmail
+tokens, or record a send attempt.
+
+Generate `GMAIL_TOKEN_ENCRYPTION_KEY` with:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
+
+To rotate the key, set `GMAIL_TOKEN_ENCRYPTION_KEY` to the new value and
+`GMAIL_TOKEN_ENCRYPTION_KEY_PREVIOUS` to the old value. Existing tokens decrypt
+with either key and are re-encrypted with the current key on the next refresh
+or reconnect. After every stored token has been rewritten, remove the previous
+key.
 
 ## Supabase setup
 
@@ -81,7 +99,8 @@ migration there.
   and preserve at least one owner.
 - The database migration enables RLS for organizations, memberships, leads,
   follow-up tasks, and email drafts. Email drafts cannot be marked sent by an
-  authenticated client. Email sending is not implemented.
+  authenticated client. A draft can become `sent` only after a recorded
+  successful send attempt.
 - No migration is applied automatically by the app.
 
 ### Lead management
@@ -159,7 +178,8 @@ admins can update it.
 The lead page lets members generate, edit, save, regenerate, approve, or
 reject drafts. Editing an approved draft returns it to `draft`. Rejected
 drafts cannot be approved until they are edited or regenerated. Approval never
-sends email, and authenticated clients still cannot mark a draft as `sent`.
+sends email. Sending an approved draft is a separate confirmed action, and
+authenticated clients still cannot mark a draft as `sent`.
 
 Apply
 `supabase/migrations/20261224190000_email_response_drafting.sql` after the
@@ -190,6 +210,42 @@ recommendations and in-app due/overdue notifications only. It does not create
 tasks, send email, or run on dashboard page loads. Do not enable an external
 cron job until you approve that deployment. The application has not applied
 this migration or configured the cron secret.
+
+### Gmail integration and approved email sending
+
+A member can connect their own Gmail account in `/dashboard/settings`, then
+send a previously approved draft from the lead page. Sending always requires
+an explicit confirmation dialog. Draft generation, approval, follow-up
+scheduling, and page loads never send email. The recipient is taken from the
+lead record, not from the browser.
+
+OAuth uses `openid`, `email`, and `https://www.googleapis.com/auth/gmail.send`
+only. Access and refresh tokens are encrypted with AES-256-GCM using
+`GMAIL_TOKEN_ENCRYPTION_KEY` and are never returned to the browser. Token
+columns are not granted to authenticated database clients.
+
+Apply `supabase/migrations/20261224210000_gmail_integration.sql` after the
+follow-up migration. It adds `gmail_connections` and `email_send_attempts`,
+keeps the existing client-side sent-draft protections, and allows a draft to
+move from `approved` to `sent` only when a recorded send attempt is `sent`
+with a provider message ID. Do not apply this migration to production until
+you have reviewed and approved it.
+
+Google Cloud setup:
+
+1. Create or select a Google Cloud project.
+2. Enable the Gmail API.
+3. Configure the OAuth consent screen, including the application name and
+   support email. Add authorized domains for the deployed site.
+4. Create an OAuth client of type Web application.
+5. Add `${NEXT_PUBLIC_SITE_URL}/api/gmail/callback` as an authorized redirect
+   URI. `GOOGLE_REDIRECT_URI` must match that value exactly.
+6. If the consent screen is in Testing, add each Google account that will
+   connect Gmail as a test user.
+7. Production use of Gmail scopes may require Google OAuth verification.
+
+This repository has not sent a live Gmail message. Unit tests mock Gmail API
+responses.
 
 ### Lead module manual test
 
@@ -229,7 +285,8 @@ After applying all migrations to a test project:
    each user's JWT claims; checks cross-tenant reads, writes, deletes,
    qualification visibility and status-function authorization, usage logging,
    agency-profile isolation, cross-tenant draft approval, follow-up
-   recommendation and notification isolation, and membership escalation;
+   recommendation and notification isolation, Gmail connection and send-attempt
+   isolation, and membership escalation;
    checks last-owner protection; and rolls back its test rows.
 5. Treat any raised exception as a failed check. The script is a manual
    verification aid; this repository has not connected to your Supabase
@@ -238,8 +295,9 @@ After applying all migrations to a test project:
 RLS must remain enabled if new tables are added. Never use a service-role key
 for user-facing lead, membership, or organization requests because it bypasses
 RLS. The service-role key is also used by the follow-up processing endpoint after
-the cron secret is verified. User-facing follow-up operations still use the
-signed-in session and RLS.
+the cron secret is verified, and by Gmail token storage after membership is
+verified. User-facing follow-up and send operations still use the signed-in
+session and RLS.
 
 ## Development and validation
 

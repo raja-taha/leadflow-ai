@@ -99,7 +99,7 @@ export async function emailDraftWorkflowAction(
       return withDrafts(
         leadId,
         draft.id,
-        "Draft approved. Email sending is not enabled.",
+        "Draft approved. Confirm send separately if you want to email this lead.",
       );
     }
 

@@ -50,6 +50,50 @@ values (
   'Temporary RLS test content.'
 );
 
+insert into public.gmail_connections (
+  id,
+  organization_id,
+  user_id,
+  email_address,
+  provider_account_id,
+  encrypted_access_token,
+  encrypted_refresh_token,
+  status
+)
+values (
+  '77777777-7777-4777-8777-777777777777',
+  '<ORG_B_UUID>',
+  '<USER_B_UUID>',
+  'org-b-member@example.test',
+  'google-sub-b',
+  'v1.k1.placeholder.iv.tag.ciphertext',
+  'v1.k1.placeholder.iv.tag.ciphertext',
+  'connected'
+);
+
+insert into public.email_send_attempts (
+  id,
+  organization_id,
+  lead_id,
+  email_draft_id,
+  gmail_connection_id,
+  sender_email,
+  recipient,
+  subject,
+  status
+)
+values (
+  '88888888-8888-4888-8888-888888888888',
+  '<ORG_B_UUID>',
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+  '77777777-7777-4777-8777-777777777777',
+  'org-b-member@example.test',
+  'rls-b@example.test',
+  'RLS test send B',
+  'failed'
+);
+
 insert into public.organization_profiles (
   organization_id,
   business_name,
@@ -181,6 +225,8 @@ begin
     or (select count(*) from public.organization_notifications where organization_id = '<ORG_B_UUID>') <> 0
     or (select count(*) from public.followup_recommendations where organization_id = '<ORG_B_UUID>') <> 0
     or (select count(*) from public.email_drafts where id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd') <> 0
+    or (select count(*) from public.gmail_connections where id = '77777777-7777-4777-8777-777777777777') <> 0
+    or (select count(*) from public.email_send_attempts where id = '88888888-8888-4888-8888-888888888888') <> 0
     or (select count(*) from public.organization_profiles where organization_id = '<ORG_B_UUID>') <> 0
     or (select count(*) from public.lead_qualifications where id = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee') <> 1
     or (select count(*) from public.lead_qualifications where id = 'ffffffff-ffff-4fff-8fff-ffffffffffff') <> 0
@@ -221,6 +267,39 @@ begin
     )
     values ('<ORG_B_UUID>', 'Unauthorized profile');
     raise exception 'Org A user inserted an Org B agency profile';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    perform encrypted_access_token
+    from public.gmail_connections
+    where id = '77777777-7777-4777-8777-777777777777';
+    raise exception 'Authenticated client selected an encrypted Gmail token';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    insert into public.email_send_attempts (
+      organization_id,
+      lead_id,
+      email_draft_id,
+      sender_email,
+      recipient,
+      subject,
+      status
+    )
+    values (
+      '<ORG_A_UUID>',
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+      'org-a-member@example.test',
+      'rls-a@example.test',
+      'Unauthorized send',
+      'sending'
+    );
+    raise exception 'Org A user inserted a send attempt without a grant';
   exception when insufficient_privilege then
     null;
   end;
