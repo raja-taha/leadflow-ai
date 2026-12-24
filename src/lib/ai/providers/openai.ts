@@ -20,24 +20,48 @@ function getOpenAIClient(): OpenAI {
 }
 
 export function createOpenAIProvider(): AIProvider {
+  const model = getAIEnv().OPENAI_MODEL;
+
   return {
-    async generateText({ systemPrompt, userPrompt, maxOutputTokens }) {
-      const env = getAIEnv();
-      const response = await getOpenAIClient().chat.completions.create({
-        model: env.OPENAI_MODEL,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: userPrompt },
-        ],
-        max_tokens: maxOutputTokens ?? 512,
-      });
+    name: "openai",
+    model,
+    async generateText({
+      systemPrompt,
+      userPrompt,
+      maxOutputTokens,
+      responseFormat = "text",
+      timeoutMs = 30_000,
+    }) {
+      const response = await getOpenAIClient().chat.completions.create(
+        {
+          model,
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt },
+          ],
+          max_tokens: maxOutputTokens ?? 512,
+          ...(responseFormat === "json"
+            ? { response_format: { type: "json_object" as const } }
+            : {}),
+        },
+        {
+          maxRetries: 0,
+          timeout: timeoutMs,
+        },
+      );
       const content = response.choices[0]?.message.content;
 
       if (content === null || content === undefined) {
         throw new Error("OpenAI returned no text content.");
       }
 
-      return content;
+      return {
+        text: content,
+        provider: "openai",
+        model: response.model,
+        inputTokens: response.usage?.prompt_tokens ?? null,
+        outputTokens: response.usage?.completion_tokens ?? null,
+      };
     },
   };
 }

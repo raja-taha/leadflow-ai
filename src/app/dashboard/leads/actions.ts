@@ -3,11 +3,18 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { AppError } from "@/lib/errors";
+import { logger } from "@/lib/logger";
 import { createLead, deleteLead, updateLead } from "@/services/lead.service";
+import {
+  getLeadQualification,
+  qualifyLead,
+} from "@/services/qualification.service";
+import { scheduleLeadQualification } from "@/services/qualification.scheduler";
 import {
   leadMutationSchema,
   leadUpdateSchema,
 } from "@/services/lead.validation";
+import type { QualificationActionState } from "@/types/qualification";
 
 type LeadActionState = { error?: string };
 
@@ -40,9 +47,46 @@ export async function createLeadAction(
     return actionError(error);
   }
 
+  try {
+    scheduleLeadQualification(lead.id);
+  } catch {
+    logger.error("qualification.background_schedule_failed");
+  }
+
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/leads");
   redirect(`/dashboard/leads/${lead.id}`);
+}
+
+export async function analyzeLeadAction(
+  _previousState: QualificationActionState,
+  formData: FormData,
+): Promise<QualificationActionState> {
+  const leadId = formData.get("leadId");
+  if (typeof leadId !== "string") {
+    return { error: "The lead ID is invalid." };
+  }
+
+  try {
+    await qualifyLead(leadId);
+    const qualification = await getLeadQualification(leadId);
+    revalidatePath(`/dashboard/leads/${leadId}`);
+    return { qualification };
+  } catch (error) {
+    if (error instanceof AppError) {
+      if (error.statusCode >= 500) {
+        logger.error(`qualification.manual_action_failed:${error.code}`);
+      }
+      return {
+        error:
+          error.statusCode < 500
+            ? error.message
+            : "Analysis could not be completed. Please retry.",
+      };
+    }
+    logger.error("qualification.manual_action_failed:unexpected");
+    return { error: "Analysis could not be completed. Please retry." };
+  }
 }
 
 export async function updateLeadAction(

@@ -50,6 +50,97 @@ values (
   'Temporary RLS test content.'
 );
 
+insert into public.lead_qualifications (
+  id,
+  organization_id,
+  lead_id,
+  status,
+  score,
+  temperature,
+  intent,
+  urgency,
+  budget_signal,
+  fit,
+  summary,
+  positive_signals,
+  negative_signals,
+  missing_information,
+  recommended_action,
+  reasoning,
+  model
+)
+values
+  (
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+    '<ORG_A_UUID>',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    'completed',
+    70,
+    'warm',
+    'Asked about agency services.',
+    'medium',
+    'unknown',
+    'moderate',
+    'Temporary Org A qualification result.',
+    '["Asked about services"]'::jsonb,
+    '[]'::jsonb,
+    '["Budget"]'::jsonb,
+    'Ask for project scope and budget.',
+    'The sample inquiry has limited detail.',
+    'rls-test-model'
+  ),
+  (
+    'ffffffff-ffff-4fff-8fff-ffffffffffff',
+    '<ORG_B_UUID>',
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    'completed',
+    65,
+    'warm',
+    'Asked about agency services.',
+    'low',
+    'unknown',
+    'moderate',
+    'Temporary Org B qualification result.',
+    '[]'::jsonb,
+    '[]'::jsonb,
+    '["Timeline"]'::jsonb,
+    'Ask for project timeline.',
+    'The sample inquiry has limited detail.',
+    'rls-test-model'
+  );
+
+insert into public.ai_usage_logs (
+  id,
+  organization_id,
+  lead_id,
+  provider,
+  model,
+  input_tokens,
+  output_tokens,
+  status
+)
+values
+  (
+    '11111111-1111-4111-8111-111111111111',
+    '<ORG_A_UUID>',
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    'openai',
+    'rls-test-model',
+    100,
+    40,
+    'succeeded'
+  ),
+  (
+    '22222222-2222-4222-8222-222222222222',
+    '<ORG_B_UUID>',
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    'openai',
+    'rls-test-model',
+    120,
+    35,
+    'succeeded'
+  );
+
 insert into public.organization_members (organization_id, user_id, role)
 values
   ('<ORG_A_UUID>', '<USER_C_UUID>', 'admin'),
@@ -76,7 +167,11 @@ begin
   if (select count(*) from public.leads where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') <> 1
     or (select count(*) from public.leads where id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') <> 0
     or (select count(*) from public.followup_tasks where id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc') <> 0
-    or (select count(*) from public.email_drafts where id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd') <> 0 then
+    or (select count(*) from public.email_drafts where id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd') <> 0
+    or (select count(*) from public.lead_qualifications where id = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee') <> 1
+    or (select count(*) from public.lead_qualifications where id = 'ffffffff-ffff-4fff-8fff-ffffffffffff') <> 0
+    or (select count(*) from public.ai_usage_logs where id = '11111111-1111-4111-8111-111111111111') <> 1
+    or (select count(*) from public.ai_usage_logs where id = '22222222-2222-4222-8222-222222222222') <> 0 then
     raise exception 'Org A user can see cross-tenant records';
   end if;
 
@@ -101,6 +196,34 @@ begin
   if affected_rows <> 0 then
     raise exception 'Org A user deleted an Org B lead';
   end if;
+
+  begin
+    insert into public.ai_usage_logs (
+      organization_id,
+      lead_id,
+      provider,
+      status
+    )
+    values (
+      '<ORG_B_UUID>',
+      'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      'openai',
+      'succeeded'
+    );
+    raise exception 'Org A user inserted an Org B AI usage record';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    perform public.fail_lead_qualification(
+      'ffffffff-ffff-4fff-8fff-ffffffffffff',
+      'interrupted'
+    );
+    raise exception 'Org A user changed an Org B qualification status';
+  exception when insufficient_privilege then
+    null;
+  end;
 
   if (select total_leads from public.get_lead_stats('<ORG_B_UUID>')) <> 0
     or (select count(*) from public.list_organization_member_options(

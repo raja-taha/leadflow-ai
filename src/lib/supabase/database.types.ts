@@ -4,6 +4,21 @@ export type LeadStatus =
 export type LeadTemperature = "hot" | "warm" | "cold";
 export type FollowupStatus = "pending" | "completed" | "cancelled";
 export type EmailDraftStatus = "draft" | "approved" | "rejected" | "sent";
+export type LeadQualificationStatus = "pending" | "completed" | "failed";
+export type AIUsageStatus =
+  | "succeeded"
+  | "failed"
+  | "rate_limited"
+  | "timed_out"
+  | "invalid_output"
+  | "persistence_failed";
+export type QualificationErrorCode =
+  | "provider_error"
+  | "rate_limited"
+  | "timed_out"
+  | "invalid_output"
+  | "interrupted"
+  | "persistence_error";
 
 type Table<Row, Insert, Update> = {
   Row: Row;
@@ -178,6 +193,109 @@ export type Database = {
           updated_at?: string;
         }
       >;
+      lead_qualifications: Table<
+        {
+          id: string;
+          organization_id: string;
+          lead_id: string;
+          status: LeadQualificationStatus;
+          score: number | null;
+          temperature: LeadTemperature | null;
+          intent: string | null;
+          urgency: "low" | "medium" | "high" | null;
+          budget_signal: "unknown" | "low" | "medium" | "high" | null;
+          fit: "poor" | "moderate" | "good" | "excellent" | null;
+          summary: string | null;
+          positive_signals: string[];
+          negative_signals: string[];
+          missing_information: string[];
+          recommended_action: string | null;
+          reasoning: string | null;
+          model: string | null;
+          error_code: QualificationErrorCode | null;
+          created_at: string;
+          updated_at: string;
+        },
+        {
+          id?: string;
+          organization_id: string;
+          lead_id: string;
+          status?: LeadQualificationStatus;
+          score?: number | null;
+          temperature?: LeadTemperature | null;
+          intent?: string | null;
+          urgency?: "low" | "medium" | "high" | null;
+          budget_signal?: "unknown" | "low" | "medium" | "high" | null;
+          fit?: "poor" | "moderate" | "good" | "excellent" | null;
+          summary?: string | null;
+          positive_signals?: string[];
+          negative_signals?: string[];
+          missing_information?: string[];
+          recommended_action?: string | null;
+          reasoning?: string | null;
+          model?: string | null;
+          error_code?: QualificationErrorCode | null;
+          created_at?: string;
+          updated_at?: string;
+        },
+        {
+          id?: string;
+          organization_id?: string;
+          lead_id?: string;
+          status?: LeadQualificationStatus;
+          score?: number | null;
+          temperature?: LeadTemperature | null;
+          intent?: string | null;
+          urgency?: "low" | "medium" | "high" | null;
+          budget_signal?: "unknown" | "low" | "medium" | "high" | null;
+          fit?: "poor" | "moderate" | "good" | "excellent" | null;
+          summary?: string | null;
+          positive_signals?: string[];
+          negative_signals?: string[];
+          missing_information?: string[];
+          recommended_action?: string | null;
+          reasoning?: string | null;
+          model?: string | null;
+          error_code?: QualificationErrorCode | null;
+          created_at?: string;
+          updated_at?: string;
+        }
+      >;
+      ai_usage_logs: Table<
+        {
+          id: string;
+          organization_id: string;
+          lead_id: string;
+          provider: string;
+          model: string | null;
+          input_tokens: number | null;
+          output_tokens: number | null;
+          status: AIUsageStatus;
+          created_at: string;
+        },
+        {
+          id?: string;
+          organization_id: string;
+          lead_id: string;
+          provider: string;
+          model?: string | null;
+          input_tokens?: number | null;
+          output_tokens?: number | null;
+          status: AIUsageStatus;
+          created_at?: string;
+        },
+        {
+          id?: string;
+          organization_id?: string;
+          lead_id?: string;
+          provider?: string;
+          model?: string | null;
+          input_tokens?: number | null;
+          output_tokens?: number | null;
+          status?: AIUsageStatus;
+          created_at?: string;
+        }
+      >;
     };
     Views: Record<string, never>;
     Functions: {
@@ -223,6 +341,32 @@ export type Database = {
           converted_leads: number;
           hot_leads: number;
         }[];
+      };
+      complete_lead_qualification: {
+        Args: {
+          p_qualification_id: string;
+          p_score: number;
+          p_temperature: LeadTemperature;
+          p_intent: string;
+          p_urgency: "low" | "medium" | "high";
+          p_budget_signal: "unknown" | "low" | "medium" | "high";
+          p_fit: "poor" | "moderate" | "good" | "excellent";
+          p_summary: string;
+          p_positive_signals: string[];
+          p_negative_signals: string[];
+          p_missing_information: string[];
+          p_recommended_action: string;
+          p_reasoning: string;
+          p_model: string;
+        };
+        Returns: boolean;
+      };
+      fail_lead_qualification: {
+        Args: {
+          p_qualification_id: string;
+          p_error_code: QualificationErrorCode;
+        };
+        Returns: boolean;
       };
     };
     Enums: {

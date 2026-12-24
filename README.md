@@ -50,7 +50,7 @@ The Next.js 16 `src/proxy.ts` refreshes Supabase cookies. Protected pages and
 actions independently validate the user with `auth.getUser()`; the proxy is
 not the authorization boundary.
 
-Apply the migration only to a database you intend to change:
+Apply the migrations only to a database you intend to change:
 
 ```powershell
 supabase link --project-ref <your-project-ref>
@@ -98,9 +98,44 @@ using the Supabase setup instructions above. It does not modify existing
 policies. These functions and policies have not been tested against a live
 Supabase project in this repository.
 
+### AI lead qualification
+
+Creating a lead schedules one server-side qualification using Next.js `after`,
+so a slow or unavailable AI provider does not prevent the saved lead from
+being created. The details page shows pending, completed, or failed state and
+allows manual analysis or retry. A partial unique index prevents simultaneous
+pending attempts for one lead; attempts interrupted for more than two minutes
+are shown as failed and can be retried. Completed results are retained as
+history, and a completed lead is not analyzed again automatically.
+
+The existing `getAIProvider()` abstraction and OpenAI adapter are used. The
+adapter requests JSON output with a 25-second timeout and a 900-token output
+limit; Zod validates all result fields before persistence. Only the lead's
+company, source, and inquiry text are sent for analysis (not contact name,
+email, or phone). Inquiry text is treated as untrusted data. The score is an
+evidence-based qualification score, not a conversion probability, and the AI
+only recommends human-reviewed next steps.
+
+The migration
+`supabase/migrations/20261224170000_ai_lead_qualification.sql` adds the
+organization-scoped qualification history and token-usage tables plus
+authorization-checked completion/failure functions. Apply it after the tenancy
+and lead-query migrations. RLS isolates both new tables, and no existing
+policies are changed. Usage rows store provider, model, token counts, status,
+organization, and lead ID—never the prompt or API secret. Migrations have not
+been applied or tested against a live Supabase project here.
+
+For a manual workflow check, create a lead with an inquiry, verify the detail
+page transitions from pending to completed, and confirm the score, signal
+lists, missing information, recommendation, and timestamp. Then create a lead
+with sparse information and check that unknown details are presented as
+missing rather than invented. With an invalid/unavailable OpenAI configuration,
+verify lead creation still succeeds, qualification becomes failed, and Retry
+is available. A completed result is not re-run automatically.
+
 ### Lead module manual test
 
-1. Apply both migrations to a local or disposable Supabase project and start
+1. Apply all migrations to a local or disposable Supabase project and start
    the app with `npm run dev`.
 2. Register and verify two different users; create Organization A for the
    first and Organization B for the second.
@@ -121,7 +156,7 @@ Supabase project in this repository.
 
 ### Two-organization RLS verification
 
-After applying the migration to a test project:
+After applying all migrations to a test project:
 
 1. Register Users A, B, C, and D and verify their emails. Create separate
    Organization A and Organization B workspaces for Users A and B.
@@ -131,10 +166,12 @@ After applying the migration to a test project:
 3. In the Supabase SQL Editor, open
    `tests/rls/two-organization-verification.sql`, replace its UUID placeholders,
    and run it as the database administrator.
-4. The script inserts temporary Org A/Org B rows, switches to the
-   `authenticated` role with each user's JWT claims, checks that each user sees
-   only their own rows, attempts cross-tenant read/write/delete and membership
-   escalation, checks last-owner protection, and rolls back its test rows.
+4. The script inserts temporary Org A/Org B leads, qualification reports,
+   usage rows, tasks, and drafts; switches to the `authenticated` role with
+   each user's JWT claims; checks cross-tenant reads, writes, deletes,
+   qualification visibility and status-function authorization, usage logging,
+   and membership escalation; checks last-owner protection; and rolls back its
+   test rows.
 5. Treat any raised exception as a failed check. The script is a manual
    verification aid; this repository has not connected to your Supabase
    project, and RLS has not been live-tested here.

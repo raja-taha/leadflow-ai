@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppError } from "@/lib/errors";
 import { getLeadDetail } from "@/services/lead.service";
+import { getLeadQualification } from "@/services/qualification.service";
+import { QualificationPanel } from "@/components/leads/qualification-panel";
 
 function Detail({ label, value }: { label: string; value: string | null }) {
   return (
@@ -23,8 +25,12 @@ export default async function LeadDetailPage({
 }) {
   const { id } = await params;
   let leadData: Awaited<ReturnType<typeof getLeadDetail>>;
+  let qualification: Awaited<ReturnType<typeof getLeadQualification>>;
   try {
-    leadData = await getLeadDetail(id);
+    [leadData, qualification] = await Promise.all([
+      getLeadDetail(id),
+      getLeadQualification(id),
+    ]);
   } catch (error) {
     if (error instanceof AppError && error.code === "LEAD_NOT_FOUND") {
       notFound();
@@ -105,6 +111,10 @@ export default async function LeadDetailPage({
           </p>
         </div>
       </section>
+      <QualificationPanel
+        initialQualification={qualification}
+        leadId={lead.id}
+      />
     </div>
   );
 }

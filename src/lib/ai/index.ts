@@ -17,4 +17,5 @@ export type {
   AIProvider,
   AIProviderName,
   GenerateTextInput,
+  GenerateTextResult,
 } from "@/lib/ai/types";
