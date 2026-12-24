@@ -140,6 +140,35 @@ missing rather than invented. With an invalid/unavailable OpenAI configuration,
 verify lead creation still succeeds, qualification becomes failed, and Retry
 is available. A completed result is not re-run automatically.
 
+### AI email response drafting
+
+Open a lead to generate a personalized reply from the inquiry, qualification
+summary, recommended next action, selected tone, and response objective.
+Drafting uses the existing `getAIProvider()` adapter. The model must return
+JSON with `subject`, `email_body`, `tone`, `objective`,
+`personalization_notes`, and `missing_information_warnings`. Zod validates that
+output, and drafts that invent prices, discounts, timelines, guarantees,
+testimonials, or meeting times are rejected.
+
+Agency facts come from `/dashboard/settings`. Those profile fields are
+organization-scoped, empty until an owner or admin saves them, and are not
+invented by the application. Members can read the profile; only owners and
+admins can update it.
+
+The lead page lets members generate, edit, save, regenerate, approve, or
+reject drafts. Editing an approved draft returns it to `draft`. Rejected
+drafts cannot be approved until they are edited or regenerated. Approval never
+sends email, and authenticated clients still cannot mark a draft as `sent`.
+
+Apply
+`supabase/migrations/20261224190000_email_response_drafting.sql` after the
+qualification migrations. It adds `organization_profiles`, extends
+`email_drafts` with tone, objective, notes, warnings, and approval metadata,
+and keeps existing RLS plus a write trigger that records the signed-in member
+on approve/reject. This migration has not been applied to your database by
+the application. Usage logs store provider, model, token counts, status,
+organization, and lead ID only.
+
 ### Lead module manual test
 
 1. Apply all migrations to a local or disposable Supabase project and start
@@ -177,8 +206,8 @@ After applying all migrations to a test project:
    usage rows, tasks, and drafts; switches to the `authenticated` role with
    each user's JWT claims; checks cross-tenant reads, writes, deletes,
    qualification visibility and status-function authorization, usage logging,
-   and membership escalation; checks last-owner protection; and rolls back its
-   test rows.
+   agency-profile isolation, cross-tenant draft approval, and membership
+   escalation; checks last-owner protection; and rolls back its test rows.
 5. Treat any raised exception as a failed check. The script is a manual
    verification aid; this repository has not connected to your Supabase
    project, and RLS has not been live-tested here.

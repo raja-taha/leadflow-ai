@@ -4,6 +4,14 @@ export type LeadStatus =
 export type LeadTemperature = "hot" | "warm" | "cold";
 export type FollowupStatus = "pending" | "completed" | "cancelled";
 export type EmailDraftStatus = "draft" | "approved" | "rejected" | "sent";
+export type EmailDraftTone =
+  "professional" | "friendly" | "conversational" | "persuasive" | "formal";
+export type EmailDraftObjective =
+  | "answer_inquiry"
+  | "request_missing_information"
+  | "schedule_discovery_call"
+  | "initial_project_discussion"
+  | "follow_up";
 export type LeadQualificationStatus = "pending" | "completed" | "failed";
 export type AIUsageStatus =
   | "succeeded"
@@ -49,6 +57,44 @@ export type Database = {
           id?: string;
           name?: string;
           slug?: string;
+          created_at?: string;
+          updated_at?: string;
+        }
+      >;
+      organization_profiles: Table<
+        {
+          organization_id: string;
+          business_name: string | null;
+          business_description: string | null;
+          website_url: string | null;
+          services_offered: string | null;
+          target_audience: string | null;
+          email_signature: string | null;
+          default_email_tone: EmailDraftTone | null;
+          created_at: string;
+          updated_at: string;
+        },
+        {
+          organization_id: string;
+          business_name?: string | null;
+          business_description?: string | null;
+          website_url?: string | null;
+          services_offered?: string | null;
+          target_audience?: string | null;
+          email_signature?: string | null;
+          default_email_tone?: EmailDraftTone | null;
+          created_at?: string;
+          updated_at?: string;
+        },
+        {
+          organization_id?: string;
+          business_name?: string | null;
+          business_description?: string | null;
+          website_url?: string | null;
+          services_offered?: string | null;
+          target_audience?: string | null;
+          email_signature?: string | null;
+          default_email_tone?: EmailDraftTone | null;
           created_at?: string;
           updated_at?: string;
         }
@@ -169,6 +215,15 @@ export type Database = {
           subject: string;
           body: string;
           status: EmailDraftStatus;
+          tone: EmailDraftTone | null;
+          objective: EmailDraftObjective | null;
+          personalization_notes: string[];
+          missing_information_warnings: string[];
+          created_by: string | null;
+          approved_by: string | null;
+          approved_at: string | null;
+          rejected_by: string | null;
+          rejected_at: string | null;
           created_at: string;
           updated_at: string;
         },
@@ -179,6 +234,15 @@ export type Database = {
           subject: string;
           body: string;
           status?: EmailDraftStatus;
+          tone?: EmailDraftTone | null;
+          objective?: EmailDraftObjective | null;
+          personalization_notes?: string[];
+          missing_information_warnings?: string[];
+          created_by?: string | null;
+          approved_by?: string | null;
+          approved_at?: string | null;
+          rejected_by?: string | null;
+          rejected_at?: string | null;
           created_at?: string;
           updated_at?: string;
         },
@@ -189,6 +253,15 @@ export type Database = {
           subject?: string;
           body?: string;
           status?: EmailDraftStatus;
+          tone?: EmailDraftTone | null;
+          objective?: EmailDraftObjective | null;
+          personalization_notes?: string[];
+          missing_information_warnings?: string[];
+          created_by?: string | null;
+          approved_by?: string | null;
+          approved_at?: string | null;
+          rejected_by?: string | null;
+          rejected_at?: string | null;
           created_at?: string;
           updated_at?: string;
         }

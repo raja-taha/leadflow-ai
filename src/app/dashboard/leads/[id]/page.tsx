@@ -3,7 +3,10 @@ import { notFound } from "next/navigation";
 import { AppError } from "@/lib/errors";
 import { getLeadDetail } from "@/services/lead.service";
 import { getLeadQualification } from "@/services/qualification.service";
+import { getLeadEmailDrafts } from "@/services/email-draft.service";
+import { getOrganizationProfile } from "@/services/organization-profile.service";
 import { QualificationPanel } from "@/components/leads/qualification-panel";
+import { EmailDraftPanel } from "@/components/leads/email-draft-panel";
 
 function Detail({ label, value }: { label: string; value: string | null }) {
   return (
@@ -38,6 +41,30 @@ export default async function LeadDetailPage({
     throw error;
   }
   const { lead, assignedMember, role } = leadData;
+
+  let drafts: Awaited<ReturnType<typeof getLeadEmailDrafts>> = [];
+  let profile: Awaited<ReturnType<typeof getOrganizationProfile>> | null = null;
+  let draftingUnavailable = false;
+  try {
+    [drafts, profile] = await Promise.all([
+      getLeadEmailDrafts(id),
+      getOrganizationProfile(),
+    ]);
+  } catch (error) {
+    if (error instanceof AppError && error.code === "LEAD_NOT_FOUND") {
+      notFound();
+    }
+    draftingUnavailable = true;
+  }
+  const profileIncomplete = profile
+    ? [
+        profile.businessName,
+        profile.businessDescription,
+        profile.servicesOffered,
+        profile.targetAudience,
+        profile.emailSignature,
+      ].some((value) => !value)
+    : true;
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -115,6 +142,24 @@ export default async function LeadDetailPage({
         initialQualification={qualification}
         leadId={lead.id}
       />
+      {draftingUnavailable || !profile ? (
+        <section className="mt-6 rounded-2xl border border-[#e4e9ef] bg-white p-5 shadow-[0_10px_30px_rgba(16,32,51,0.04)] sm:p-7">
+          <h2 className="text-xl font-semibold text-slate-950">
+            Email response draft
+          </h2>
+          <p className="mt-2 text-sm text-slate-600">
+            Email drafting is unavailable until the latest database migration is
+            applied.
+          </p>
+        </section>
+      ) : (
+        <EmailDraftPanel
+          defaultTone={profile.defaultEmailTone ?? "professional"}
+          initialDrafts={drafts}
+          leadId={lead.id}
+          profileIncomplete={profileIncomplete}
+        />
+      )}
     </div>
   );
 }

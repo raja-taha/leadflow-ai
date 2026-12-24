@@ -50,6 +50,17 @@ values (
   'Temporary RLS test content.'
 );
 
+insert into public.organization_profiles (
+  organization_id,
+  business_name,
+  services_offered
+)
+values (
+  '<ORG_B_UUID>',
+  'Org B Studio',
+  'Temporary RLS profile services.'
+);
+
 insert into public.lead_qualifications (
   id,
   organization_id,
@@ -168,6 +179,7 @@ begin
     or (select count(*) from public.leads where id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') <> 0
     or (select count(*) from public.followup_tasks where id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc') <> 0
     or (select count(*) from public.email_drafts where id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd') <> 0
+    or (select count(*) from public.organization_profiles where organization_id = '<ORG_B_UUID>') <> 0
     or (select count(*) from public.lead_qualifications where id = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee') <> 1
     or (select count(*) from public.lead_qualifications where id = 'ffffffff-ffff-4fff-8fff-ffffffffffff') <> 0
     or (select count(*) from public.ai_usage_logs where id = '11111111-1111-4111-8111-111111111111') <> 1
@@ -189,6 +201,27 @@ begin
   if affected_rows <> 0 then
     raise exception 'Org A user deleted an Org B email draft';
   end if;
+
+  update public.email_drafts
+  set status = 'approved',
+      approved_by = '<USER_A_UUID>',
+      approved_at = now()
+  where id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  get diagnostics affected_rows = row_count;
+  if affected_rows <> 0 then
+    raise exception 'Org A user approved an Org B email draft';
+  end if;
+
+  begin
+    insert into public.organization_profiles (
+      organization_id,
+      business_name
+    )
+    values ('<ORG_B_UUID>', 'Unauthorized profile');
+    raise exception 'Org A user inserted an Org B agency profile';
+  exception when insufficient_privilege then
+    null;
+  end;
 
   delete from public.leads
   where id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -348,6 +381,17 @@ begin
       '<USER_C_UUID>'
     );
     raise exception 'An ordinary member removed an admin';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    insert into public.organization_profiles (
+      organization_id,
+      business_name
+    )
+    values ('<ORG_A_UUID>', 'Member profile write');
+    raise exception 'An ordinary member wrote the agency profile';
   exception when insufficient_privilege then
     null;
   end;
