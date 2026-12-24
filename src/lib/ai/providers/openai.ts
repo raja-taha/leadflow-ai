@@ -1,14 +1,14 @@
 import "server-only";
 
 import OpenAI from "openai";
-import { getServerEnv } from "@/lib/env";
+import { getAIEnv } from "@/lib/env";
 import type { AIProvider } from "@/lib/ai/types";
 
 let client: OpenAI | undefined;
 
 function getOpenAIClient(): OpenAI {
   if (!client) {
-    const env = getServerEnv();
+    const env = getAIEnv();
     client = new OpenAI({
       apiKey: env.OPENAI_API_KEY,
       maxRetries: 2,
@@ -22,7 +22,7 @@ function getOpenAIClient(): OpenAI {
 export function createOpenAIProvider(): AIProvider {
   return {
     async generateText({ systemPrompt, userPrompt, maxOutputTokens }) {
-      const env = getServerEnv();
+      const env = getAIEnv();
       const response = await getOpenAIClient().chat.completions.create({
         model: env.OPENAI_MODEL,
         messages: [

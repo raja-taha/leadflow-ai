@@ -1,0 +1,220 @@
+-- Replace each placeholder with UUIDs from two test users, their organizations,
+-- a registered test user (USER_C) to act as an admin in Org A, and a fourth
+-- user (USER_D) to act as an ordinary Org A member.
+-- Run in the Supabase SQL Editor after applying migrations. All test rows roll
+-- back when the script finishes.
+begin;
+
+insert into public.leads (id, organization_id, name, email)
+values
+  (
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    '<ORG_A_UUID>',
+    'RLS test lead A',
+    'rls-a@example.test'
+  ),
+  (
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    '<ORG_B_UUID>',
+    'RLS test lead B',
+    'rls-b@example.test'
+  );
+
+insert into public.followup_tasks (
+  id,
+  organization_id,
+  lead_id,
+  title,
+  due_at
+)
+values (
+  'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+  '<ORG_B_UUID>',
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  'RLS test task B',
+  now()
+);
+
+insert into public.email_drafts (
+  id,
+  organization_id,
+  lead_id,
+  subject,
+  body
+)
+values (
+  'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+  '<ORG_B_UUID>',
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  'RLS test draft B',
+  'Temporary RLS test content.'
+);
+
+insert into public.organization_members (organization_id, user_id, role)
+values
+  ('<ORG_A_UUID>', '<USER_C_UUID>', 'admin'),
+  ('<ORG_A_UUID>', '<USER_D_UUID>', 'member');
+
+set local role authenticated;
+
+select set_config('request.jwt.claim.sub', '<USER_A_UUID>', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"<USER_A_UUID>","role":"authenticated"}',
+  true
+);
+
+do $test$
+declare
+  affected_rows bigint;
+begin
+  if (select count(*) from public.organizations where id = '<ORG_A_UUID>') <> 1
+    or (select count(*) from public.organizations where id = '<ORG_B_UUID>') <> 0 then
+    raise exception 'Org A user organization visibility check failed';
+  end if;
+
+  if (select count(*) from public.leads where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') <> 1
+    or (select count(*) from public.leads where id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') <> 0
+    or (select count(*) from public.followup_tasks where id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc') <> 0
+    or (select count(*) from public.email_drafts where id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd') <> 0 then
+    raise exception 'Org A user can see cross-tenant records';
+  end if;
+
+  update public.leads
+  set message = 'cross-tenant update attempt'
+  where id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  get diagnostics affected_rows = row_count;
+  if affected_rows <> 0 then
+    raise exception 'Org A user updated an Org B lead';
+  end if;
+
+  delete from public.email_drafts
+  where id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  get diagnostics affected_rows = row_count;
+  if affected_rows <> 0 then
+    raise exception 'Org A user deleted an Org B email draft';
+  end if;
+
+  begin
+    insert into public.leads (organization_id, name, email)
+    values ('<ORG_B_UUID>', 'Unauthorized lead', 'unauthorized@example.test');
+    raise exception 'Org A user inserted a lead into Org B';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    insert into public.organization_members (organization_id, user_id, role)
+    values ('<ORG_B_UUID>', '<USER_A_UUID>', 'owner');
+    raise exception 'Org A user inserted an unauthorized membership';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    perform public.remove_organization_member(
+      '<ORG_A_UUID>',
+      '<USER_A_UUID>'
+    );
+    raise exception 'The only owner was removed';
+  exception when check_violation then
+    null;
+  end;
+end
+$test$;
+
+select set_config('request.jwt.claim.sub', '<USER_C_UUID>', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"<USER_C_UUID>","role":"authenticated"}',
+  true
+);
+
+do $test$
+begin
+  begin
+    perform public.set_organization_member_role(
+      '<ORG_A_UUID>',
+      '<USER_A_UUID>',
+      'admin'
+    );
+    raise exception 'An admin changed an owner role';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    perform public.add_organization_member(
+      '<ORG_A_UUID>',
+      '<USER_B_UUID>',
+      'owner'
+    );
+    raise exception 'An admin added an owner';
+  exception when insufficient_privilege then
+    null;
+  end;
+end
+$test$;
+
+select set_config('request.jwt.claim.sub', '<USER_D_UUID>', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"<USER_D_UUID>","role":"authenticated"}',
+  true
+);
+
+do $test$
+begin
+  begin
+    perform public.add_organization_member(
+      '<ORG_A_UUID>',
+      '<USER_D_UUID>',
+      'owner'
+    );
+    raise exception 'An ordinary member added an owner';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    perform public.set_organization_member_role(
+      '<ORG_A_UUID>',
+      '<USER_D_UUID>',
+      'owner'
+    );
+    raise exception 'An ordinary member promoted themselves';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
+    perform public.remove_organization_member(
+      '<ORG_A_UUID>',
+      '<USER_C_UUID>'
+    );
+    raise exception 'An ordinary member removed an admin';
+  exception when insufficient_privilege then
+    null;
+  end;
+end
+$test$;
+
+select set_config('request.jwt.claim.sub', '<USER_B_UUID>', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"<USER_B_UUID>","role":"authenticated"}',
+  true
+);
+
+do $test$
+begin
+  if (select count(*) from public.organizations where id = '<ORG_B_UUID>') <> 1
+    or (select count(*) from public.organizations where id = '<ORG_A_UUID>') <> 0
+    or (select count(*) from public.leads where id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') <> 1
+    or (select count(*) from public.leads where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') <> 0 then
+    raise exception 'Org B user visibility check failed';
+  end if;
+end
+$test$;
+
+rollback;

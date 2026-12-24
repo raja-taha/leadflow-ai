@@ -4,8 +4,9 @@ import { validateServerEnv } from "./env";
 describe("validateServerEnv", () => {
   it("validates the required settings and supplies the default model", () => {
     const env = validateServerEnv({
-      SUPABASE_URL: "https://project.supabase.co",
-      SUPABASE_ANON_KEY: "unit-test-public-key",
+      NEXT_PUBLIC_SUPABASE_URL: "https://project.supabase.co",
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "unit-test-public-key",
+      NEXT_PUBLIC_SITE_URL: "http://localhost:3000",
       OPENAI_API_KEY: "unit-test-api-key",
     });
 
@@ -16,8 +17,9 @@ describe("validateServerEnv", () => {
   it("rejects unsupported AI providers", () => {
     expect(() =>
       validateServerEnv({
-        SUPABASE_URL: "https://project.supabase.co",
-        SUPABASE_ANON_KEY: "unit-test-public-key",
+        NEXT_PUBLIC_SUPABASE_URL: "https://project.supabase.co",
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "unit-test-public-key",
+        NEXT_PUBLIC_SITE_URL: "http://localhost:3000",
         AI_PROVIDER: "unsupported",
         OPENAI_API_KEY: "unit-test-api-key",
       }),
@@ -26,14 +28,15 @@ describe("validateServerEnv", () => {
 
   it("reports missing variable names without including their values", () => {
     expect(() => validateServerEnv({})).toThrow(
-      "SUPABASE_URL, SUPABASE_ANON_KEY, OPENAI_API_KEY",
+      "NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, NEXT_PUBLIC_SITE_URL, OPENAI_API_KEY",
     );
   });
 
   it("supports configuring a different OpenAI model", () => {
     const env = validateServerEnv({
-      SUPABASE_URL: "https://project.supabase.co",
-      SUPABASE_ANON_KEY: "unit-test-public-key",
+      NEXT_PUBLIC_SUPABASE_URL: "https://project.supabase.co",
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "unit-test-public-key",
+      NEXT_PUBLIC_SITE_URL: "http://localhost:3000",
       OPENAI_API_KEY: "unit-test-api-key",
       OPENAI_MODEL: "configured-model",
     });

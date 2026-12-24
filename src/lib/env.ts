@@ -1,14 +1,39 @@
 import { z } from "zod";
 
-const serverEnvSchema = z.object({
-  SUPABASE_URL: z.string().url(),
-  SUPABASE_ANON_KEY: z.string().min(1),
+const supabaseEnvSchema = z.object({
+  NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
+  NEXT_PUBLIC_SITE_URL: z.string().url(),
+});
+
+const aiEnvSchema = z.object({
   AI_PROVIDER: z.enum(["openai"]).default("openai"),
   OPENAI_API_KEY: z.string().min(1),
   OPENAI_MODEL: z.string().min(1).default("gpt-4.1-mini"),
 });
 
+const serverEnvSchema = supabaseEnvSchema.extend(aiEnvSchema.shape);
+
+export type AIEnv = z.infer<typeof aiEnvSchema>;
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
+export type SupabaseEnv = z.infer<typeof supabaseEnvSchema>;
+
+export function validateSupabaseEnv(
+  input: Record<string, string | undefined>,
+): SupabaseEnv {
+  const result = supabaseEnvSchema.safeParse(input);
+
+  if (!result.success) {
+    const invalidNames = [
+      ...new Set(result.error.issues.map((issue) => issue.path.join("."))),
+    ];
+    throw new Error(
+      `Invalid Supabase environment variables: ${invalidNames.join(", ")}`,
+    );
+  }
+
+  return result.data;
+}
 
 export function validateServerEnv(
   input: Record<string, string | undefined>,
@@ -25,6 +50,24 @@ export function validateServerEnv(
   }
 
   return result.data;
+}
+
+export function getAIEnv(): AIEnv {
+  const result = aiEnvSchema.safeParse(process.env);
+  if (!result.success) {
+    const invalidNames = [
+      ...new Set(result.error.issues.map((issue) => issue.path.join("."))),
+    ];
+    throw new Error(
+      `Invalid AI environment variables: ${invalidNames.join(", ")}`,
+    );
+  }
+
+  return result.data;
+}
+
+export function getSupabaseEnv(): SupabaseEnv {
+  return validateSupabaseEnv(process.env);
 }
 
 export function getServerEnv(): ServerEnv {
